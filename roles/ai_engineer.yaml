@@ -1,0 +1,71 @@
+# Role config: AI Engineer. Adding a role = adding a file like this one. No code changes.
+#
+# DEMO VALUES: the HR criteria doc says the sample call's hybrid schedule, 30-day notice,
+# 18 LPA and 7-8 minute call are examples, not approved rules. Every value marked (demo) must be
+# replaced with HR-approved values before real use. Aria tells candidates nothing that is not here.
+
+key: ai_engineer
+title: AI Engineer
+experience_label: "1 to 3 years"
+demo_values: true
+
+company:
+  name: UniAthena
+  # The only company facts Aria may say aloud. Anything else: "the HR team will follow up on that."
+  approved_facts:
+    - "The role is AI Engineer, for people with one to three years of experience."
+    - "The role is hybrid, three days a week from the Hinjawadi office in Pune. (demo)"
+    - "After this call, the hiring team reviews every screening."
+
+job_description: >-
+  (Draft, pending HR approval.) Build and ship AI features that solve real business workflows:
+  LLM and retrieval systems, tool-calling integrations, APIs and data stores, with testing,
+  evaluation and monitoring in production. Work closely with product and business teams to turn
+  requirements into reliable, measurable solutions.
+
+must_have_skills: [Python, LLM APIs, RAG or retrieval, REST APIs, SQL or NoSQL databases, Git]
+
+logistics_rules:  # all (demo)
+  office_city: Pune
+  office_area: Hinjawadi
+  work_mode: hybrid
+  office_days_per_week: 3
+  ctc_lpa: {min: 10, max: 20}
+  notice_period_max_days: 30
+  joining_within_days: 45
+  experience_months: {min: 12, max: 36}
+
+rubric: rubrics/ai_engineer_v1.yaml
+
+# Must total 100. Ids must match the rubric. From the HR criteria doc, section B.
+competency_weights:
+  C01: 15  # Engineering
+  C02: 15  # AI engineering
+  C03: 10  # AI-assisted development
+  C04: 15  # Business and design thinking
+  C05: 10  # Problem-solving
+  C06: 15  # Deployment and quality
+  C07: 10  # Ownership and execution
+  C08: 5   # Business impact
+  C09: 5   # Learning and collaboration
+
+# A final score needs rated competencies covering at least this share of total weight.
+coverage_threshold_pct: 70
+
+# What each call phase tries to learn. C = scored, H = logistics flag, P = notes only.
+# Phase 3 has 170 s (build prompt: 120 s) because it carries 85 of 100 scored points. Approved 2026-12-09.
+phases:
+  1: {name: "Etiquette and availability", budget_s: 45, targets: []}
+  2: {name: "Logistics", budget_s: 65, targets: [H01, H02, H03, H04, H05, H06]}
+  3: {name: "Resume-backed technical skill", budget_s: 170, targets: [C01, C02, C04, C05, C06, C08, C03]}
+  4: {name: "Ownership and challenge perception", budget_s: 65, targets: [C07, P06, P03]}
+  5: {name: "Peers and critical feedback", budget_s: 70, targets: [C09, P04]}
+  6: {name: "Career direction and fit", budget_s: 65, targets: [P02, P07, P01, H07]}
+
+max_follow_ups: {3: 2, default: 1}
+
+# Which way the team leans (HR criteria doc, P07). Shown next to the candidate's answer; not scored.
+preferred_lean: impact  # impact | experimental | balanced
+
+next_round_message: "Our hiring team reviews every screening and will be in touch about the next steps."
+response_time: "within two business days"  # (demo)

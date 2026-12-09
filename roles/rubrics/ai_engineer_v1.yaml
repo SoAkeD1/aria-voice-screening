@@ -1,0 +1,209 @@
+# Scoring rubric: AI Engineer (1-3 years), version 1.
+# Source: HR's "Screening_Evaluation_criteria" draft (sections B-F), adapted for a 7-8 minute
+# voice screen. Competency weights live in the role config, not here.
+# Status: APPROVED line by line on 2026-12-09. Any change needs a new version (ai_engineer_v2).
+
+version: ai_engineer_v1
+source: "Screening_Evaluation_criteria (HR draft), UniAthena, AI Engineer 1-3 years"
+
+scale:
+  1: "Limited. Major gaps shown, even though the question was clear."
+  2: "Developing. Partial understanding with material gaps."
+  3: "Adequate. Sound fundamentals and plausible reasoning."
+  4: "Strong. Specific application, coherent reasoning and trade-offs."
+  5: "Excellent. Strong evidence of independent application, validation and limitations."
+  not_evaluated: >-
+    NE (stored as null). Not asked, declined, interrupted or not enough evidence.
+    NE is never a zero and never a 1. It lowers coverage, not the score.
+
+rules:
+  - "Rate only what the candidate said in this call. Every rating quotes the transcript."
+  - "No quote, no rating: if the topic was not covered, the rating is NE."
+  - "Judge the reasoning, not the delivery: never use accent, pitch, speed, emotion, gender, name, age, college or hometown."
+  - "Minor grammar mistakes and simple English never lower a rating."
+  - "A resume claim the candidate did not explain in the call is not evidence."
+  - "Accept any valid method, not only the one the rater would choose."
+  - "Rate each competency on its own; one strong answer must not lift unrelated ratings."
+  - "Aria never says whether an answer was good, and never coaches."
+
+competencies:
+  - id: C01
+    name: Engineering
+    sub_skills:
+      - {name: "Programming and code comprehension", internal_pct: 35, look_for: "Explains code logic, data flow and their own implementation."}
+      - {name: "APIs, HTTP, databases and client-server", internal_pct: 35, look_for: "Connects interface, API, validation and stored data."}
+      - {name: "Architecture and integration decisions", internal_pct: 30, look_for: "Explains components, dependencies and technology trade-offs."}
+    levels:
+      1: "Names tools or languages but cannot say how their own code or system worked."
+      2: "Describes what the system does at a high level; data flow or their own part stays vague."
+      3: "Explains how their part worked end to end, such as request to API to storage, with correct basics."
+      4: "Explains their implementation and at least one design choice with its trade-off, such as sync vs async or SQL vs NoSQL."
+      5: "Explains the design, why it beat an alternative, what broke or would break at scale, and how they checked it."
+    examples:
+      1: "I used Python and FastAPI and MongoDB, it was a full stack project."
+      3: "The React form posts to a FastAPI endpoint, we validate with Pydantic and save to Postgres, then return the ticket ID."
+      5: "I moved embedding calls to a background queue because the API timed out above fifty requests a second. I compared it with batching inside the request, load-tested both, and p95 dropped from four seconds to six hundred milliseconds."
+
+  - id: C02
+    name: AI engineering
+    sub_skills:
+      - {name: "LLMs, prompting, context and limitations", internal_pct: 30, look_for: "Explains model behaviour, constraints and failure causes."}
+      - {name: "RAG, embeddings and evaluation", internal_pct: 35, look_for: "Explains retrieval, relevance, grounding and measurement; equivalent project-relevant AI fundamentals also count."}
+      - {name: "Tool calling and structured integrations", internal_pct: 35, look_for: "Explains controlled actions, structured data and integration boundaries."}
+    levels:
+      1: "Uses AI terms such as RAG, agents or fine-tuning without explaining what they did or why."
+      2: "Describes the AI component's purpose but not how it behaved, failed or was measured."
+      3: "Explains how the AI part worked, such as retrieval steps or prompt structure, but not why it was chosen or how it was evaluated."
+      4: "Explains a failure or limitation of the model or retrieval and the specific change made to address it."
+      5: "Explains the failure, why the fix works, the trade-off it introduced, and a measured before-and-after result."
+    examples:
+      1: "I built a RAG chatbot using LangChain and OpenAI, it uses vector embeddings."
+      3: "We chunk the documents, embed them, store them in a vector database, and pass the top five chunks into the prompt."
+      5: "Dense search missed exact product codes, so I added BM25 and a cross-encoder reranker. It costs about eighty milliseconds, but precision on our labelled set went from sixty-eight to ninety-one percent."
+
+  - id: C03
+    name: AI-assisted development
+    sub_skills:
+      - {name: "Tool and workflow adoption", internal_pct: 35, look_for: "Concrete use of coding agents in planning or development."}
+      - {name: "Code review and independent debugging", internal_pct: 45, look_for: "Reviews diffs, understands failures, tests and corrects generated code."}
+      - {name: "Context management and safe use", internal_pct: 20, look_for: "Gives relevant context; protects secrets and sensitive data."}
+    levels:
+      1: "Says they use AI tools but gives no concrete use, or accepts generated code without checking it."
+      2: "Gives a concrete use of a coding assistant but no review or testing step."
+      3: "Describes using a coding assistant and checking its output, such as running tests or reading the diff."
+      4: "Describes catching and fixing a specific wrong output, and how they give the tool good context."
+      5: "Describes a deliberate workflow: context, review, tests, a caught failure, and keeping secrets or private data out of prompts."
+    examples:
+      1: "I use ChatGPT for everything, it writes most of my code."
+      3: "I use Copilot for boilerplate and I always run the tests before I commit what it wrote."
+      5: "The agent's migration dropped a column default, which I caught in the diff review. Now I give it the schema file, ask for tests first, and never paste customer data or keys into the prompt."
+
+  - id: C04
+    name: Business and design thinking
+    sub_skills:
+      - {name: "Problem and workflow comprehension", internal_pct: 35, look_for: "Identifies the business problem, existing process and users."}
+      - {name: "Requirement elicitation and user needs", internal_pct: 35, look_for: "Clarifies constraints, exceptions and expected outcomes."}
+      - {name: "Solution selection and trade-offs", internal_pct: 30, look_for: "Compares alternatives; justifies an AI vs non-AI approach."}
+    levels:
+      1: "Describes only the technology; cannot say whose problem it solved."
+      2: "Names the users or the problem in general terms, without the workflow or constraints."
+      3: "Explains the problem, who had it and what the process was before."
+      4: "Also explains constraints or edge cases learned from users, and why the chosen approach fit them."
+      5: "Also explains alternatives considered, including a simpler or non-AI option, and why they were rejected."
+    examples:
+      1: "It was a chatbot project using GPT-4."
+      3: "Support agents spent ten minutes searching old tickets for each new one, so we built search over past resolutions for them."
+      5: "Agents mostly needed exact error-code matches, so a keyword search would have covered seventy percent. We kept AI only for free-text tickets, after checking with three team leads what wrong answers would cost."
+
+  - id: C05
+    name: Problem-solving
+    sub_skills:
+      - {name: "Structured diagnosis", internal_pct: 40, look_for: "Separates symptoms from causes; isolates the failing stage."}
+      - {name: "Hypothesis testing and evidence", internal_pct: 35, look_for: "Questions assumptions; tests them with relevant data."}
+      - {name: "Trade-off reasoning", internal_pct: 25, look_for: "Explains a decision from constraints, risks and evidence."}
+    levels:
+      1: "Says the problem was fixed with no account of how the cause was found."
+      2: "Describes trying fixes until one worked, without isolating the cause."
+      3: "Describes narrowing the problem to a stage or component before fixing it."
+      4: "Describes forming a hypothesis, testing it with data, and acting on the result."
+      5: "Also describes ruling out alternatives and weighing the risks of the chosen fix."
+    examples:
+      1: "There was a bug in retrieval, so I fixed it."
+      3: "I checked each step and found the retriever returned the right documents, but the prompt was cutting them off."
+      5: "I suspected chunk size, so I built a twenty-question test set, compared three sizes, and found it was actually missing keywords. Then I chose hybrid search over a bigger model because of latency limits."
+
+  - id: C06
+    name: Deployment and quality
+    sub_skills:
+      - {name: "Deployment, CI/CD and monitoring", internal_pct: 30, look_for: "Explains environments, release steps, logs and recovery."}
+      - {name: "Testing, AI evaluation and failure handling", internal_pct: 35, look_for: "Uses representative tests, edge cases and regression checks."}
+      - {name: "Security, performance and maintainability", internal_pct: 35, look_for: "Explains access controls, latency or cost, and sustainable code."}
+    levels:
+      1: "No mention of how the work was tested, released or kept running."
+      2: "Mentions deploying or testing, without specifics."
+      3: "Describes a concrete deployment and some testing, such as unit tests or a staging step."
+      4: "Describes evaluation or regression checks for the AI part, or monitoring that caught a real issue."
+      5: "Describes testing, monitoring and a security, latency or cost concern, and what they changed because of it."
+    examples:
+      1: "It worked on my laptop and I showed it in the demo."
+      3: "We deployed with Docker on a cloud VM and had unit tests for the API in GitHub Actions."
+      5: "Every prompt change runs against a fifty-question regression set in CI. Logs showed p95 cost rising, so I cached embeddings, and the API key moved from the frontend to the server."
+
+  - id: C07
+    name: Ownership and execution
+    sub_skills:
+      - {name: "Individual contribution and initiative", internal_pct: 40, look_for: "Separates their own work from the team's; gives concrete deliverables."}
+      - {name: "Delivery discipline and escalation", internal_pct: 35, look_for: "Plans tasks, communicates blockers and escalates appropriately."}
+      - {name: "Follow-through and learning from failure", internal_pct: 25, look_for: "Tracks an issue to resolution and describes what they changed to prevent it."}
+    levels:
+      1: "Speaks only in terms of 'we' or describes waiting for instructions; no personal contribution is clear."
+      2: "Names their own tasks, but only the ones that were assigned to them."
+      3: "Describes taking responsibility for a clear deliverable and completing it."
+      4: "Describes acting without being asked on an unclear problem, and flagging blockers early."
+      5: "Also describes following the issue to resolution and a lasting change, such as a test, alert or process."
+    examples:
+      1: "My team built the system and I helped wherever I was told."
+      3: "I owned the evaluation script and delivered it in the first sprint."
+      5: "Accuracy dropped in production, and nobody owned it, so I built an evaluation set over the weekend, isolated the failure and presented a fix on Monday. I also added a nightly check so it cannot happen silently again."
+
+  - id: C08
+    name: Business impact
+    sub_skills:
+      - {name: "Baseline and metric validity", internal_pct: 50, look_for: "Defines the metric, baseline, sample and how it was measured."}
+      - {name: "Adoption, outcome and limitations", internal_pct: 50, look_for: "Connects the work to usage, quality, time or cost; acknowledges limits."}
+    levels:
+      1: "Claims impact with no number, or a number they cannot explain."
+      2: "Gives a number but cannot say how it was measured."
+      3: "Gives a metric with a baseline, such as from X to Y."
+      4: "Explains how the metric was measured, on what sample, and what it meant for users or the business."
+      5: "Also acknowledges a limitation of the measurement or the result."
+    examples:
+      1: "It improved efficiency a lot."
+      3: "Response time for agents went from ten minutes to about three."
+      5: "On two hundred labelled tickets, precision went from sixty-eight to ninety-one percent. Agents used it on about forty percent of tickets, but we never measured customer satisfaction, so the business effect is still unproven."
+
+  - id: C09
+    name: Learning and collaboration
+    sub_skills:
+      - {name: "Self-driven learning applied to work", internal_pct: 40, look_for: "A specific experiment or project and what was learned or applied."}
+      - {name: "Peer contribution and collaboration", internal_pct: 30, look_for: "Explains their contribution to shared work and knowledge exchange."}
+      - {name: "Response to critical feedback", internal_pct: 30, look_for: "Examines feedback, tests the concern and revises when justified."}
+    levels:
+      1: "No example, or describes feedback as something to defend against."
+      2: "Says they accept feedback or like teamwork, without a real example."
+      3: "Gives a real example of feedback or collaboration and what they did."
+      4: "Describes checking whether the feedback was right before acting, and the change it led to."
+      5: "Also describes what they learned or now do differently, or how they shared it with others."
+    examples:
+      1: "I'm a team player and I always take feedback positively."
+      3: "My lead said my code had no tests, so I added them before the merge."
+      5: "A senior said my reranker would bottleneck under load. I asked for his benchmark, reproduced it, swapped to a distilled model that halved compute, and wrote a short note for the team on load-testing models."
+
+# Recorded for HR as notes. NOT scored (HR criteria doc, section C).
+qualitative:
+  - {id: P01, name: "Intrinsic motivation", question: "Which parts of AI engineering do you enjoy most, and why?", record: "Work interests and a supporting example."}
+  - {id: P02, name: "Career aspirations", question: "Where do you want to grow in the next two to three years?", record: "Preferred direction and development priorities."}
+  - {id: P03, name: "Self-awareness", question: "What can you own on your own, and where do you need guidance?", record: "Capabilities and development areas."}
+  - {id: P04, name: "Personal values", question: "What qualities do you value in peers?", record: "Job-relevant standards and examples."}
+  - {id: P05, name: "Workplace expectations", question: "What do you expect from your manager and workplace?", record: "Preferred autonomy, feedback and support."}
+  - {id: P06, name: "Challenge perception", question: "What motivates you when a technical problem is unclear?", record: "Stated approach to uncertainty and setbacks."}
+  - {id: P07, name: "Impact vs experimentation", question: "When would you keep experimenting rather than ship?", record: "Trade-off preference and practical reasoning, compared with the role's preferred lean."}
+  - {id: P08, name: "Professional communication", question: "Observed during the whole call.", record: "Clarity, listening and explaining their work. Never accent, tone or speaking speed."}
+
+# Flags for HR. NOT scored (HR criteria doc, section A). Rules come from the role config.
+logistics:
+  - {id: H01, name: "Education and experience", question: "Confirm qualification, current role and relevant AI engineering experience.", record: "Degree; total and relevant months; current employment."}
+  - {id: H02, name: "Location and mobility", question: "Where are you based, and can you work from the office?", record: "City; onsite or hybrid acceptance; relocation date or conditions."}
+  - {id: H03, name: "Working arrangement", question: "Can you commit to the office days?", record: "Schedule acceptance; specific constraints."}
+  - {id: H04, name: "Compensation", question: "What annual CTC do you expect?", record: "INR amount or range, per year; fixed or total."}
+  - {id: H05, name: "Notice period", question: "What is your official notice period? Is early release possible?", record: "Notice days; confirmed or conditional early release."}
+  - {id: H06, name: "Joining availability", question: "What is your earliest joining date?", record: "Date or days from now; dependencies."}
+  - {id: H07, name: "Role interest and commitment", question: "What responsibilities and direction are you looking for?", record: "Stated interest and conditions. Never a predicted tenure."}
+
+# Resume claim checks (HR criteria doc, section D). Status shown to HR; used in Phases 2 and 6.
+verification:
+  - {id: V01, name: "Professional project", probe: "What problem did it solve, and what did you personally build?"}
+  - {id: V02, name: "Personal project", probe: "Why did you build it, and what is working or deployed?"}
+  - {id: V03, name: "Reported impact", probe: "How did you calculate that improvement?"}
+  - {id: V04, name: "Consistency", probe: "Your resume says X and you mentioned Y. Could you clarify? (Never implies dishonesty.)"}
+  - {id: V05, name: "Verification status", probe: "Can you share an allowed artefact or demo later?"}

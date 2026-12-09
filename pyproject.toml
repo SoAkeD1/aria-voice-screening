@@ -34,6 +34,8 @@ extend-exclude = ["web"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+# The formatter keeps code within line-length; long user-facing strings are allowed.
+ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["core/tests", "api/tests"]
