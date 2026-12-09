@@ -1,0 +1,72 @@
+"""Settings for every part of Aria, read from environment variables or the .env file.
+
+Every provider sits behind a setting (design decision 9). Changing a model or
+provider is an edit to .env, never to code.
+
+This module is part of `core/`, so it must not import LiveKit or FastAPI.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Where records and files are kept.
+    #   json     = local JSON files and files under DATA_DIR (no account needed; default for now)
+    #   supabase = Supabase Postgres + private Storage (added later)
+    data_backend: Literal["json", "supabase"] = Field(default="json", alias="DATA_BACKEND")
+    data_dir: Path = Field(default=REPO_ROOT / "data", alias="DATA_DIR")
+
+    # Database (Supabase Postgres). Use the "Session pooler" connection string.
+    database_url: str = Field(default="", alias="DATABASE_URL")
+
+    # File storage (Supabase Storage, private buckets).
+    supabase_url: str = Field(default="", alias="SUPABASE_URL")
+    supabase_secret_key: str = Field(default="", alias="SUPABASE_SECRET_KEY")
+
+    # LiveKit Cloud: one project key covers rooms, agents and LiveKit Inference.
+    livekit_url: str = Field(default="", alias="LIVEKIT_URL")
+    livekit_api_key: str = Field(default="", alias="LIVEKIT_API_KEY")
+    livekit_api_secret: str = Field(default="", alias="LIVEKIT_API_SECRET")
+
+    # Text LLMs. The interviewer must be fast; the scorer must be strong.
+    llm_provider: str = Field(default="gemini", alias="LLM_PROVIDER")
+    gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+    llm_interview_model: str = Field(default="gemini-3.5-flash-lite", alias="LLM_INTERVIEW_MODEL")
+    llm_scoring_model: str = Field(default="gemini-3.6-flash", alias="LLM_SCORING_MODEL")
+
+    # Local services.
+    api_port: int = Field(default=8000, alias="API_PORT")
+    web_origin: str = Field(default="http://localhost:3000", alias="WEB_ORIGIN")
+
+    @field_validator("data_dir")
+    @classmethod
+    def relative_to_repo(cls, value: Path) -> Path:
+        """A relative DATA_DIR is read from the repo root, not from wherever a command runs."""
+        return value if value.is_absolute() else REPO_ROOT / value
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg_driver(cls, value: str) -> str:
+        """Supabase gives `postgresql://...`; SQLAlchemy needs to be told to use psycopg 3."""
+        for prefix in ("postgresql://", "postgres://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix) :]
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

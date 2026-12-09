@@ -1,0 +1,40 @@
+[project]
+name = "aria-screening"
+version = "0.1.0"
+description = "Aria: an autonomous voice AI screening agent"
+requires-python = ">=3.13,<3.14"
+# Versions are pinned exactly. Upgrade on purpose, never by accident.
+# The voice packages (livekit-agents and its plugins) are added in Phase 4.
+dependencies = [
+    "fastapi==0.165.2",
+    "uvicorn[standard]==0.56.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy==2.1.10",
+    "psycopg[binary]==3.3.10",
+    "httpx==0.29.0",
+    "livekit-api==2.0.1",
+    "google-genai==3.8.0",
+    "pyyaml==6.0.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["core/tests", "api/tests"]
+pythonpath = ["."]
