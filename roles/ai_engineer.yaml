@@ -69,3 +69,17 @@ preferred_lean: impact  # impact | experimental | balanced
 
 next_round_message: "Our hiring team reviews every screening and will be in touch about the next steps."
 response_time: "within two business days"  # (demo)
+
+# Phase 2: question plan.
+# Words that make a resume project relevant to this role (matched as whole words, case-insensitive).
+relevance_keywords: [LLM, LLMs, RAG, retrieval, embeddings, vector, agent, agents, chatbot, prompt,
+  GPT, Gemini, OpenAI, LangChain, transformer, transformers, fine-tuned, classification, model,
+  machine learning, ML, NLP, computer vision, evaluation, API, FastAPI, deployed, pipeline,
+  automation, recommendation, ranking, Python]
+
+# Used when the resume has no relevant project. Role-level, so it never assumes resume facts.
+technical_fallback:
+  main: "Tell me about a piece of software, automation or data work you built, even a small one. What went wrong at some point, and what did you change to fix it?"
+  follow_ups:
+    - "Why did you choose that approach over the other options you had?"
+    - "How did you know the change actually worked?"

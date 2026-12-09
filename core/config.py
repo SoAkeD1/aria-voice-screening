@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
     llm_interview_model: str = Field(default="gemini-3.5-flash-lite", alias="LLM_INTERVIEW_MODEL")
     llm_scoring_model: str = Field(default="gemini-3.6-flash", alias="LLM_SCORING_MODEL")
+    # Before the call (resume reading, question plan). Lite: the free daily quota of the stronger
+    # model is small (about 20 calls) and is kept for scoring.
+    llm_prep_model: str = Field(default="gemini-3.5-flash-lite", alias="LLM_PREP_MODEL")
 
     # Local services.
     api_port: int = Field(default=8000, alias="API_PORT")

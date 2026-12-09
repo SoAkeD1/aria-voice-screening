@@ -99,3 +99,27 @@ def test_missing_migration_is_a_clear_error(monkeypatch):
     monkeypatch.setattr(migrations, "SCHEMA_VERSION", 2)
     with pytest.raises(migrations.MigrationMissing, match="no migration for roles from v1"):
         migrations.migrate_record("roles", {"schema_version": 1})
+
+
+def test_abandoned_running_job_is_claimed_again(tmp_path):
+    from datetime import timedelta
+
+    from core.models import Job, JobStatus, now
+    from core.store import JsonStore
+    from core.store.json_store import JOB_LEASE
+
+    store = JsonStore(tmp_path)
+    store.enqueue_job("k", {}, idempotency_key="x")
+    job = store.claim_next_job()
+    assert store.claim_next_job() is None  # still within its lease
+    path = tmp_path / "jobs" / f"{job.id}.json"
+    old = (now() - JOB_LEASE - timedelta(seconds=1)).isoformat().replace("+00:00", "Z")
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            job.updated_at.isoformat().replace("+00:00", "Z"), old
+        ),
+        encoding="utf-8",
+    )
+    again = store.claim_next_job()
+    assert again is not None and again.id == job.id and again.attempts == 2
+    assert again.status == JobStatus.RUNNING and isinstance(again, Job)

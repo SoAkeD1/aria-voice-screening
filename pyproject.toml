@@ -16,6 +16,8 @@ dependencies = [
     "livekit-api==2.0.1",
     "google-genai==3.8.0",
     "pyyaml==6.0.4",
+    "pypdf==7.3.1",
+    "python-multipart==0.0.34",
 ]
 
 [dependency-groups]

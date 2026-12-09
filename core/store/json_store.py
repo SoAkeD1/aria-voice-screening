@@ -13,7 +13,7 @@ import os
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +27,11 @@ STALE_LOCK_S = 30.0  # a lock older than this was left by a crashed process
 
 class LockTimeout(TimeoutError):
     pass
+
+
+# A running job not finished within this time is assumed abandoned and may be claimed again.
+# Longer than any single job may take (LLM calls time out after 60 s, with a few retries).
+JOB_LEASE = timedelta(minutes=5)
 
 
 class JsonStore:
@@ -103,13 +108,16 @@ class JsonStore:
                 os.write(fd, str(os.getpid()).encode())
                 os.close(fd)
                 break
-            except FileExistsError:
+            except (FileExistsError, PermissionError):
+                # Windows raises PermissionError while another process is deleting the file.
                 try:
                     if time.time() - path.stat().st_mtime > STALE_LOCK_S:
                         path.unlink(missing_ok=True)
                         continue
                 except FileNotFoundError:
                     continue
+                except PermissionError:
+                    pass  # being deleted right now; wait and try again
                 if time.monotonic() > deadline:
                     raise LockTimeout(f"could not lock {key!r} within {LOCK_TIMEOUT_S}s") from None
                 time.sleep(0.02)
@@ -138,9 +146,15 @@ class JsonStore:
             return self.insert(job)
 
     def claim_next_job(self) -> Job | None:
+        """Claim the earliest due job. A job left `running` longer than JOB_LEASE (its worker
+        crashed or was stopped) counts as due again, so nothing stays stuck forever."""
         with self.lock("jobs"):
+            stale_before = now() - JOB_LEASE
             due = [
-                j for j in self._iter(Job) if j.status == JobStatus.QUEUED and j.run_after <= now()
+                j
+                for j in self._iter(Job)
+                if (j.status == JobStatus.QUEUED and j.run_after <= now())
+                or (j.status == JobStatus.RUNNING and j.updated_at < stale_before)
             ]
             if not due:
                 return None

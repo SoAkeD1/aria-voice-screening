@@ -50,6 +50,11 @@ class Phase(Strict):
     targets: list[str] = []
 
 
+class TechnicalFallback(Strict):
+    main: str
+    follow_ups: list[str] = Field(min_length=2, max_length=2)
+
+
 class RoleConfig(Strict):
     key: str = Field(pattern=r"^[a-z0-9_]+$")
     title: str
@@ -67,6 +72,8 @@ class RoleConfig(Strict):
     preferred_lean: Literal["impact", "experimental", "balanced"]
     next_round_message: str
     response_time: str
+    relevance_keywords: list[str] = Field(min_length=1)
+    technical_fallback: TechnicalFallback
 
     @model_validator(mode="after")
     def weights_total_100(self):

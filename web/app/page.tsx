@@ -7,7 +7,7 @@ export default function Home() {
         <p className="text-sm font-medium tracking-wide text-zinc-500">Aria</p>
         <h1 className="text-2xl font-semibold tracking-tight">Candidate screening</h1>
         <p className="text-zinc-600 dark:text-zinc-400">
-          The application form and the call page arrive in later phases. This page confirms that
+          Candidates apply on the <a className="underline" href="/apply">application page</a>. This page confirms that
           the web app runs and can reach the API.
         </p>
       </div>

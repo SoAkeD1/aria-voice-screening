@@ -119,6 +119,7 @@ class Application(Record):
     ai_screening_consent_at: datetime | None = None  # ticked on the form
     resume_file: str | None = None  # path in file storage
     resume_text: str | None = None
+    resume_hidden_text: list[str] = []  # hidden text found in the file; never sent to an LLM
     status_reason: str | None = None  # why it is in a side state, in plain words
 
 
