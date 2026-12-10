@@ -1,0 +1,19 @@
+[Unit]
+Description=Aria web app (Next.js)
+After=network-online.target aria-api.service
+
+[Service]
+User=aria
+Group=aria
+
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+WorkingDirectory=/opt/aria/web
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+ExecStart=/opt/node/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+
+[Install]
+WantedBy=multi-user.target

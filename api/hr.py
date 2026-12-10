@@ -11,10 +11,13 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
+from core.call_links import audio_key, check_audio_key
+from core.calls import active_call
 from core.config import get_settings
 from core.dashboard import ActionError, candidate_detail, decide, override_rating, shortlist, to_csv
 from core.hr_auth import SESSION_HOURS, check_login, make_session, parse_users, read_session
-from core.models import Call
+from core.models import Actor, Call
+from core.privacy import delete_application
 from core.status import IllegalTransition
 from core.store import NotFound, Store, get_store
 
@@ -89,9 +92,42 @@ def candidates(
 @router.get("/candidates/{application_id}")
 def candidate(application_id: str, hr: HrDep, store: StoreDep) -> dict:
     try:
-        return candidate_detail(store, application_id)
+        body = candidate_detail(store, application_id)
     except (NotFound, ValueError):
         raise HTTPException(404, detail={"message": "Candidate not found."}) from None
+    call = body.get("call")
+    if call and call.get("recording"):
+        key = audio_key(get_settings().session_secret, call["id"])
+        call["recording_url"] = f"/hr/recordings/{call['id']}?k={key}"
+    return body
+
+
+class Deletion(BaseModel):
+    reason: str
+
+
+@router.post("/candidates/{application_id}/delete")
+def delete_candidate(application_id: str, body: Deletion, hr: HrDep, store: StoreDep) -> dict:
+    """Remove the resume, audio, transcript, scores and history of this application for good."""
+    reason = " ".join(body.reason.split())
+    if len(reason) < 3:
+        raise HTTPException(422, detail={"message": "Please give a reason for deleting."})
+    try:
+        if active_call(store, application_id):
+            raise HTTPException(
+                409, detail={"message": "A call is in progress. Delete it after the call ends."}
+            )
+        counts = delete_application(
+            store,
+            get_settings().data_dir,
+            application_id,
+            actor=Actor.HUMAN,
+            actor_name=hr,
+            reason=reason,
+        )
+    except (NotFound, ValueError):
+        raise HTTPException(404, detail={"message": "Candidate not found."}) from None
+    return {"deleted": counts}
 
 
 class Decision(BaseModel):
@@ -131,7 +167,16 @@ def change_rating(score_id: str, body: Override, hr: HrDep, store: StoreDep) -> 
 
 
 @router.get("/recordings/{call_id}")
-def recording(call_id: str, hr: HrDep, store: StoreDep) -> FileResponse:
+def recording(
+    call_id: str,
+    store: StoreDep,
+    k: str = "",
+    aria_hr: Annotated[str | None, Cookie()] = None,
+) -> FileResponse:
+    """Needs either the HR login cookie or a 30-minute link from the candidate page."""
+    s = get_settings()
+    if not (s.session_secret and k and check_audio_key(s.session_secret, call_id, k)):
+        current_hr(aria_hr)  # raises 401 / 503
     try:
         call = store.get(Call, call_id)
     except (NotFound, ValueError):

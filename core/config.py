@@ -84,6 +84,31 @@ class Settings(BaseSettings):
     webhook_url: str = Field(default="", alias="WEBHOOK_URL")
     sarvam_api_key: str = Field(default="", alias="SARVAM_API_KEY")
 
+    # Privacy and limits (Phase 9).
+    # Applications untouched for this many days are deleted with all their data. 0 = keep.
+    retention_days: int = Field(default=90, alias="RETENTION_DAYS")
+    # Daily spending limit on calls: new calls stop for the day once the estimated voice cost of
+    # today's calls reaches the budget. CALL_COST_USD is measured from real usage (docs/costs.md).
+    daily_call_budget_usd: float = Field(default=2.0, alias="DAILY_CALL_BUDGET_USD")
+    call_cost_usd: float = Field(default=0.15, alias="CALL_COST_USD")
+    # Per client address, per hour.
+    apply_rate_per_hour: int = Field(default=5, alias="APPLY_RATE_PER_HOUR")
+    call_rate_per_hour: int = Field(default=20, alias="CALL_RATE_PER_HOUR")
+    # Behind a hosting proxy the client address is in X-Forwarded-For. Turn on only there:
+    # anywhere else a client could write that header itself.
+    # Adds clearly labelled sample candidates at start-up (core/demo.py), so a demo dashboard is
+    # never empty. They need no LLM call.
+    demo_mode: bool = Field(default=False, alias="DEMO_MODE")
+    # Shown on the privacy notice: where candidates ask for a copy or deletion of their data.
+    privacy_contact: str = Field(default="", alias="PRIVACY_CONTACT")
+    trust_forwarded_for: bool = Field(default=False, alias="TRUST_FORWARDED_FOR")
+
+    @property
+    def daily_call_limit(self) -> int:
+        if self.call_cost_usd <= 0:
+            return 10_000
+        return int(self.daily_call_budget_usd / self.call_cost_usd)
+
     # Local services.
     api_port: int = Field(default=8000, alias="API_PORT")
     web_origin: str = Field(default="http://localhost:3000", alias="WEB_ORIGIN")

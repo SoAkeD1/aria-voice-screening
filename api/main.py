@@ -7,12 +7,13 @@ login, are in api/hr.py under /hr.
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
 from api.channels import BrowserChannel
 from api.hr import router as hr_router
+from api.limits import RateLimiter, check_daily_budget, client_address
 from core.applications import (
     ApplicationForm,
     DuplicateApplication,
@@ -31,6 +32,8 @@ from core.roles import load_role
 from core.store import NotFound, Store, get_store
 
 settings = get_settings()
+apply_limiter = RateLimiter(settings.apply_rate_per_hour)
+call_limiter = RateLimiter(settings.call_rate_per_hour)
 
 
 def store_dep() -> Store:
@@ -43,7 +46,12 @@ def files_dep() -> LocalFileStore:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    sync_roles(get_store())
+    store = get_store()
+    sync_roles(store)
+    if settings.demo_mode:
+        from core.demo import seed_demo
+
+        seed_demo(store)
     yield
 
 
@@ -51,7 +59,7 @@ app = FastAPI(title="Aria Screening API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.web_origin],
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
     allow_credentials=True,  # the HR session cookie; only our own web origin is allowed
 )
@@ -65,6 +73,12 @@ FilesDep = Annotated[LocalFileStore, Depends(files_dep)]
 def health() -> dict[str, str]:
     """Liveness check. Does not touch the database, so it stays fast and free."""
     return {"status": "ok", "service": "aria-api", "version": app.version}
+
+
+@app.get("/privacy")
+def privacy() -> dict:
+    """The numbers the public privacy notice shows, so it always matches the server's settings."""
+    return {"retention_days": settings.retention_days, "contact": settings.privacy_contact}
 
 
 @app.get("/roles")
@@ -85,6 +99,7 @@ def roles(store: StoreDep) -> list[dict]:
 
 @app.post("/applications", status_code=201)
 async def apply(
+    request: Request,
     store: StoreDep,
     files: FilesDep,
     # Every field is optional at the HTTP level so that our own validation can report all
@@ -97,6 +112,7 @@ async def apply(
     consent: Annotated[bool, Form()] = False,
     resume: Annotated[UploadFile | None, File()] = None,
 ) -> dict:
+    apply_limiter.check(client_address(request, settings))
     errors: dict[str, str] = {}
     form = None
     try:
@@ -149,10 +165,11 @@ CALLABLE = {ApplicationStatus.READY, ApplicationStatus.RESCHEDULED, ApplicationS
 
 
 @app.post("/applications/{application_id}/call")
-def start_call(application_id: str, store: StoreDep, k: str = "") -> dict:
+def start_call(application_id: str, request: Request, store: StoreDep, k: str = "") -> dict:
     """Join the screening call from the private link (`k`). Returns a short-lived LiveKit token.
     If a call is already in progress (refresh, dropped connection), the candidate goes back into
     the same room and Aria carries on from where she was: one active call per application."""
+    call_limiter.check(client_address(request, settings))
     try:
         application = store.get(Application, application_id)
     except (NotFound, ValueError):
@@ -185,4 +202,5 @@ def start_call(application_id: str, store: StoreDep, k: str = "") -> dict:
         )
     if not store.list(QuestionPlan, application_id=application.id):
         raise HTTPException(409, detail={"message": "Your interview is still being prepared."})
+    check_daily_budget(store, settings)  # rejoining a live call above is never blocked
     return channel.join(application.id) | {"rejoin": False}

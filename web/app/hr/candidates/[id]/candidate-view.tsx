@@ -32,7 +32,13 @@ type Detail = Row & {
     call?: { end_reason: string | null; flags: string[] };
   };
   competencies: Competency[];
-  call: { id: string; recording: boolean; recording_offset_ms: number | null; end_reason: string | null } | null;
+  call: {
+    id: string;
+    recording: boolean;
+    recording_url?: string;
+    recording_offset_ms: number | null;
+    end_reason: string | null;
+  } | null;
   transcript: Turn[];
   history: { at: string; who: string; action: string; details: Record<string, unknown> }[];
 };
@@ -134,6 +140,12 @@ export function CandidateView({ idPromise }: { idPromise: Promise<string> }) {
         </div>
       </header>
 
+      {d.is_demo && (
+        <p className="rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-700" data-testid="demo-banner">
+          Demo candidate: sample data written by hand to show the dashboard. Not a real person.
+        </p>
+      )}
+
       {d.review_reasons.length > 0 && (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
           <p className="font-medium">Why this needs a person to check</p>
@@ -193,7 +205,7 @@ export function CandidateView({ idPromise }: { idPromise: Promise<string> }) {
               ref={audio}
               controls
               preload="metadata"
-              src={`${API_URL}/hr/recordings/${d.call.id}`}
+              src={`${API_URL}${d.call.recording_url ?? `/hr/recordings/${d.call.id}`}`}
               className="w-full"
               data-testid="recording"
             >
@@ -219,6 +231,8 @@ export function CandidateView({ idPromise }: { idPromise: Promise<string> }) {
           </ol>
         </section>
       </div>
+
+      <DeleteCandidate id={d.application_id} name={d.candidate.name} onDeleted={() => router.replace("/hr")} />
 
       <details className="text-sm text-zinc-600">
         <summary className="cursor-pointer py-2">Activity log ({d.history.length})</summary>
@@ -424,5 +438,89 @@ function Actions({ d, onDone }: { d: Detail; onDone: () => void }) {
       )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     </div>
+  );
+}
+
+function DeleteCandidate({ id, name, onDeleted }: { id: string; name: string; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function remove(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await hrFetch(`/hr/candidates/${id}/delete`, { method: "POST", body: JSON.stringify({ reason }) });
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="del-h" className="rounded-lg border border-red-200 p-3 text-sm">
+      <h2 id="del-h" className="font-medium text-red-900">
+        Delete this candidate
+      </h2>
+      <p className="mt-1 text-zinc-600">
+        Removes the resume, the recording, the transcript, the scores and this history for good. Use
+        it when the candidate asks, or when the data is no longer needed.
+      </p>
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="press mt-2 h-10 rounded-md border border-red-300 px-3 text-red-800"
+          data-testid="delete-open"
+        >
+          Delete…
+        </button>
+      ) : (
+        <form onSubmit={remove} className="mt-2 flex flex-col gap-2">
+          <input
+            aria-label="Reason (required)"
+            placeholder="Reason (required), e.g. candidate asked by email"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            required
+            minLength={3}
+            className="h-10 rounded border border-zinc-300 px-2"
+          />
+          <label className="flex flex-col gap-1">
+            <span>
+              Type <strong>{name}</strong> to confirm. This cannot be undone.
+            </span>
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              className="h-10 rounded border border-zinc-300 px-2"
+              aria-label="Type the candidate's name to confirm"
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-red-700">
+              {error}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={busy || typed.trim() !== name.trim() || reason.trim().length < 3}
+              className="press h-10 rounded-md bg-red-700 px-3 text-white disabled:opacity-40"
+              data-testid="delete-confirm"
+            >
+              {busy ? "Deleting…" : "Delete for good"}
+            </button>
+            <button type="button" onClick={() => setOpen(false)} className="press h-10 px-3 text-zinc-600">
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }

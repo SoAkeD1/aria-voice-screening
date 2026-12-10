@@ -1,0 +1,45 @@
+HOW TO ADD A SECOND (BACKUP) GEMINI API KEY
+===========================================
+
+Why: the free Gemini tier allows only about 20 scoring requests a day, and that
+limit is counted per Google Cloud project. A key from a SECOND project gets its
+own daily limit. Aria already switches to the backup key automatically when the
+first one runs out (variable GEMINI_API_KEY_BACKUP).
+
+Cost: free. Do not turn on billing for the new project.
+
+
+STEP 1 - Open Google AI Studio
+  1. Go to https://aistudio.google.com/apikey
+  2. Sign in with your Google account (the same one is fine).
+
+STEP 2 - Create the key in a NEW project
+  1. Click "Create API key".
+  2. When it asks which Google Cloud project to use, choose the option to
+     create a NEW project (for example "Create API key in new project").
+     Do NOT pick the project your first key is in: a key from the same
+     project shares the same daily limit and will not help.
+  3. Wait a few seconds; the new key is shown.
+  4. Click Copy.
+  (If the screen looks different: the goal is simply "a new API key in a
+   new project". You can also create the project first at
+   https://console.cloud.google.com/projectcreate and then pick it in AI Studio.)
+
+STEP 3 - Put it in .env (never in code, never in git)
+  1. Open C:\Users\shrim\GDG\.env in Notepad.
+  2. Find or add this line and paste the key after the "=":
+        GEMINI_API_KEY_BACKUP=
+  3. Save the file. Leave GEMINI_API_KEY (the first key) as it is.
+
+STEP 4 - Restart
+  1. Stop "npm run dev" (Ctrl+C) and start it again, so the job worker
+     reads the new key.
+  2. Tell Claude "backup key added". Claude will then run:
+       - the Phase 6 sample scoring check (8 requests)
+       - one short live voice call to check the unfinished-answer hold
+
+Notes
+  - Keep both keys private. If one is ever shared by mistake, delete it in
+    AI Studio and make a new one.
+  - Without the backup key, the daily limit resets at midnight US Pacific
+    time = about 1:30 pm India time.

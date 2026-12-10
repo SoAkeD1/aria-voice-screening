@@ -12,18 +12,20 @@ from datetime import datetime
 from typing import Literal
 
 LINK_DAYS = 7  # how long after applying the call link works
+AUDIO_LINK_S = 30 * 60  # how long an HR recording link works
 _LABEL = b"aria-call-link-v1"
+_AUDIO_LABEL = b"aria-audio-link-v1"  # a different key, so one kind of link never opens the other
 
 
-def _key(secret: str) -> bytes:
+def _key(secret: str, label: bytes = _LABEL) -> bytes:
     if not secret:
         raise ValueError("no server secret configured for call links")
-    return hmac.new(secret.encode(), _LABEL, hashlib.sha256).digest()
+    return hmac.new(secret.encode(), label, hashlib.sha256).digest()
 
 
-def _sign(secret: str, application_id: str, expires: int) -> str:
-    msg = f"{application_id}.{expires}".encode()
-    return hmac.new(_key(secret), msg, hashlib.sha256).hexdigest()[:32]
+def _sign(secret: str, subject_id: str, expires: int, label: bytes = _LABEL) -> str:
+    msg = f"{subject_id}.{expires}".encode()
+    return hmac.new(_key(secret, label), msg, hashlib.sha256).hexdigest()[:32]
 
 
 def link_key(secret: str, application_id: str, applied_at: datetime) -> str:
@@ -42,3 +44,21 @@ def check_key(
     if not hmac.compare_digest(sig, _sign(secret, application_id, expires)):
         return "invalid"
     return "ok" if (time.time() if now is None else now) < expires else "expired"
+
+
+def audio_key(secret: str, call_id: str, now: float | None = None) -> str:
+    """A 30-minute key for one call recording, given only to a logged-in HR user. The audio
+    player can then load the file without depending on a cross-site cookie."""
+    expires = int(time.time() if now is None else now) + AUDIO_LINK_S
+    return f"{expires}.{_sign(secret, call_id, expires, _AUDIO_LABEL)}"
+
+
+def check_audio_key(secret: str, call_id: str, key: str, now: float | None = None) -> bool:
+    try:
+        expires_s, sig = key.split(".", 1)
+        expires = int(expires_s)
+    except ValueError:
+        return False
+    if not hmac.compare_digest(sig, _sign(secret, call_id, expires, _AUDIO_LABEL)):
+        return False
+    return (time.time() if now is None else now) < expires

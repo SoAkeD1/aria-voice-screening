@@ -253,3 +253,89 @@ def test_failed_webhook_never_changes_the_candidate(env):
     job.attempts = job.max_attempts
     worker._give_up(store, job, "boom")
     assert store.get(Application, a.id).status == ApplicationStatus.SCORED
+
+
+# --------------------------------------------------------------------------- Phase 9
+
+
+def test_delete_candidate_removes_everything_including_audio(env, tmp_path):
+    from core.files import LocalFileStore
+    from core.models import Job, QuestionPlan
+
+    client, store, _ = env
+    a = add_scored(store, "Asha", 70.0, ALL)
+    keep = add_scored(store, "Ravi", 60.0, ALL)
+    resume = LocalFileStore(tmp_path).save("resumes", b"%PDF resume", "pdf")
+    app_ = store.get(Application, a.id)
+    app_.resume_file = resume
+    store.update(app_)
+    store.insert(QuestionPlan(application_id=a.id, plan={}, model="m", prompt_version="p"))
+    call = store.list(Call, application_id=a.id)[0]
+    call.recording_file = f"recordings/{call.id}.wav"
+    store.update(call)
+    (tmp_path / "recordings").mkdir(exist_ok=True)
+    audio = tmp_path / "recordings" / f"{call.id}.wav"
+    audio.write_bytes(b"RIFF")
+    store.enqueue_job("send_webhook", {"application_id": a.id}, f"hook:{a.id}")
+    login(client)
+    client.post(f"/hr/candidates/{a.id}/decision", json={"action": "shortlist", "reason": ""})
+
+    assert client.post(f"/hr/candidates/{a.id}/delete", json={"reason": ""}).status_code == 422
+    res = client.post(f"/hr/candidates/{a.id}/delete", json={"reason": "candidate asked"})
+    assert res.status_code == 200, res.text
+
+    assert not audio.exists()
+    assert not (tmp_path / "files" / resume).exists()
+    for cls in (Application, Call, TranscriptTurn, Evaluation, QuestionPlan, Job):
+        assert all(getattr(r, "application_id", None) != a.id for r in store.list(cls)), (
+            cls.__name__
+        )
+    assert store.list(TranscriptTurn, call_id=call.id) == []
+    assert len(store.list(CompetencyScore)) == len(ALL)  # only Ravi's are left
+    assert {c.name for c in store.list(Candidate)} == {"Ravi"}
+    left = store.list(AuditLogEntry, entity_id=a.id)
+    assert [e.action for e in left] == ["application_deleted"]  # no personal data kept
+    assert "Asha" not in json.dumps(left[0].details)
+    assert client.get(f"/hr/candidates/{a.id}").status_code == 404
+    assert client.get(f"/hr/candidates/{keep.id}").status_code == 200
+
+
+def test_retention_purge_keeps_recent_and_demo_data(env, tmp_path):
+    from datetime import timedelta
+
+    from core.privacy import purge_expired
+
+    _, store, _ = env
+    old = add_scored(store, "Old", 50.0, ALL)
+    demo = add_scored(store, "Demo", 50.0, ALL)
+    recent = add_scored(store, "New", 50.0, ALL)
+    cand = store.get(Candidate, store.get(Application, demo.id).candidate_id)
+    cand.is_demo = True
+    store.update(cand)
+    for a in (old, demo):
+        rec = store.get(Application, a.id)
+        rec.updated_at = now() - timedelta(days=100)
+        store._write_atomic(store._path(Application, rec.id), rec.model_dump(mode="json"))
+    assert purge_expired(store, tmp_path, 0) == 0  # 0 = keep forever
+    assert purge_expired(store, tmp_path, 90) == 1
+    assert {a.id for a in store.list(Application)} == {demo.id, recent.id}
+
+
+def test_recording_link_expires_and_is_tied_to_one_call(env):
+    from core.call_links import AUDIO_LINK_S, audio_key, check_audio_key
+
+    client, store, _ = env
+    a = add_scored(store, "Asha", 70.0, ALL)
+    login(client)
+    body = client.get(f"/hr/candidates/{a.id}").json()
+    url = body["call"]["recording_url"]
+    call_id = body["call"]["id"]
+    key = url.split("k=")[1]
+    assert check_audio_key(SECRET, call_id, key)
+    assert not check_audio_key(SECRET, "another-call", key)
+    old = audio_key(SECRET, call_id, now=1000)
+    assert not check_audio_key(SECRET, call_id, old, now=1000 + AUDIO_LINK_S + 1)
+    # without the cookie, the key alone opens the file (which is missing here: 404, not 401)
+    client.cookies.clear()
+    assert client.get(url).status_code == 404
+    assert client.get(f"/hr/recordings/{call_id}?k=1.bad").status_code == 401

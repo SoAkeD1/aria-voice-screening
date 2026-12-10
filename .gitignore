@@ -32,3 +32,4 @@ Thumbs.db
 /.agents/
 /.claude/skills/
 /skills-lock.json
+/aria.tar.gz

@@ -1,0 +1,21 @@
+# Written by deploy/setup.sh. Caddy gets and renews the HTTPS certificate by itself.
+{{DOMAIN}} {
+	encode zstd gzip
+	request_body {
+		max_size 10MB
+	}
+	# The API, with the /api prefix removed. Caddy ignores X-Forwarded-For sent by clients and
+	# adds the real client address, which the API's rate limits use.
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

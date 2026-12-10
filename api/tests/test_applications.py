@@ -239,3 +239,70 @@ def test_jobs_cut_off_by_a_stopped_worker_run_again(env):
     assert worker.requeue_orphans(store) == 1
     assert store.get(Job, job.id).status == JobStatus.QUEUED
     assert worker.requeue_orphans(store) == 0
+
+
+def test_apply_is_rate_limited_per_address(env, monkeypatch):
+    from api import main
+    from api.limits import RateLimiter
+
+    client, _, _ = env
+    monkeypatch.setattr(main, "apply_limiter", RateLimiter(2))
+    assert apply(client, email="a1@example.com").status_code == 201
+    assert apply(client, email="a2@example.com").status_code == 201
+    res = apply(client, email="a3@example.com")
+    assert res.status_code == 429
+    assert "try again" in res.json()["detail"]["message"]
+
+
+def test_rate_limit_window_slides():
+    from fastapi import HTTPException
+
+    from api.limits import RateLimiter
+
+    lim = RateLimiter(1, window_s=10)
+    lim.check("x", now=0)
+    with pytest.raises(HTTPException) as exc:
+        lim.check("x", now=5)
+    assert exc.value.status_code == 429
+    lim.check("y", now=5)  # other addresses are separate
+    lim.check("x", now=11)
+
+
+def test_daily_call_budget_stops_new_calls_but_not_rejoins(env, lk_settings, monkeypatch):
+    from api import main
+    from core.models import Call
+
+    client, store, _ = env
+    monkeypatch.setattr(
+        main, "settings", lk_settings.model_copy(update={"daily_call_budget_usd": 0.3,
+                                                         "call_cost_usd": 0.15})
+    )  # fmt: skip
+    store.insert(Call(application_id="other", channel="browser"))
+    store.insert(Call(application_id="other", channel="text"))  # text tests are free
+    app_id = apply(client).json()["application_id"]
+    worker.run_once(store, fake_llm())
+    link = call_link(client, app_id)
+    store.insert(Call(application_id="other", channel="browser"))  # 2 calls = the 0.30 budget
+    res = join(client, link)
+    assert res.status_code == 503
+    assert "paused for today" in res.json()["detail"]["message"]
+    # a call already in progress can always be rejoined
+    store.insert(Call(application_id=app_id, started_at=now(), heartbeat_at=now(), room="r9"))
+    app = store.get(Application, app_id)
+    app.status = S.IN_CALL
+    store.update(app)
+    assert join(client, link).json()["room"] == "r9"
+
+
+def test_client_address_ignores_made_up_forwarded_entries():
+    from types import SimpleNamespace
+
+    from api.limits import client_address
+
+    req = SimpleNamespace(
+        headers={"x-forwarded-for": "1.1.1.1, 203.0.113.7"},
+        client=SimpleNamespace(host="127.0.0.1"),
+    )
+    trusting = SimpleNamespace(trust_forwarded_for=True)
+    assert client_address(req, trusting) == "203.0.113.7"
+    assert client_address(req, SimpleNamespace(trust_forwarded_for=False)) == "127.0.0.1"

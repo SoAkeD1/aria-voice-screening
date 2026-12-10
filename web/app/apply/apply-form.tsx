@@ -123,7 +123,10 @@ export function ApplyForm() {
           <span>
             I agree that Aria, an AI assistant, may read my resume and hold a voice screening
             interview with me. My answers will be transcribed and summarised for the hiring team.
-            A person makes the final decision.
+            A person makes the final decision.{" "}
+            <a href="/privacy" target="_blank" className="underline">
+              How my data is used
+            </a>
           </span>
         </label>
         {errors.consent && (

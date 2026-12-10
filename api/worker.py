@@ -6,6 +6,7 @@ Run:  uv run python -m api.worker      (started by `npm run dev`)
 - A failed job is retried with a growing delay (30 s, 60 s, ...) up to its max attempts.
 - After the last attempt the application is marked `failed` with a reason, never left stuck.
 - Every 15 s it closes calls whose voice worker stopped without closing them.
+- Every hour it deletes applications older than RETENTION_DAYS (core/privacy.py).
 - On start it re-queues jobs a stopped worker left running (one worker, so they were cut off).
 """
 
@@ -21,12 +22,14 @@ from core.config import get_settings
 from core.evaluate import SCORE_JOB, WEBHOOK_JOB, score_call, send_webhook
 from core.llm import LLM, get_llm
 from core.models import Actor, Application, ApplicationStatus, Job, JobStatus, now
+from core.privacy import purge_expired
 from core.status import can_transition, transition
 from core.store import Store, get_store
 
 log = logging.getLogger("aria.worker")
 POLL_SECONDS = 1.0
 SWEEP_SECONDS = 15  # how often to look for calls whose voice worker died
+PURGE_SECONDS = 3600  # how often to delete applications past the retention period
 RETRY_BASE_SECONDS = 30
 
 
@@ -122,8 +125,16 @@ def main() -> None:
     if n := requeue_orphans(store):
         log.warning("put %d job(s) left running by a stopped worker back in the queue", n)
     log.info("worker started; waiting for jobs")
-    last_sweep = 0.0
+    last_sweep = last_purge = 0.0
     while not stopping:
+        if time.monotonic() - last_purge > PURGE_SECONDS:
+            last_purge = time.monotonic()
+            try:
+                s = get_settings()
+                if n := purge_expired(store, s.data_dir, s.retention_days):
+                    log.info("deleted %d application(s) past the retention period", n)
+            except Exception:
+                log.exception("retention purge failed")
         if time.monotonic() - last_sweep > SWEEP_SECONDS:
             last_sweep = time.monotonic()
             try:
