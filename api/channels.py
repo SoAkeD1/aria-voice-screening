@@ -9,6 +9,7 @@ from datetime import timedelta
 from secrets import token_hex
 from typing import Protocol
 
+from core.calls import REJOIN_WINDOW_S
 from core.config import Settings
 
 TOKEN_MINUTES = 15  # a join token only needs to live long enough to connect
@@ -47,7 +48,12 @@ class BrowserChannel:
             .with_name("Candidate")
             .with_ttl(timedelta(minutes=TOKEN_MINUTES))
             .with_grants(grants)
-            .with_room_config(lk.RoomConfiguration(agents=[dispatch]))
+            .with_room_config(
+                # LiveKit closes a room 20 s after the last person leaves (agents don't count), which
+                # cut off a dropped candidate. Keep it open for the whole rejoin wait; Aria deletes
+                # the room herself when the call ends or the wait runs out.
+                lk.RoomConfiguration(agents=[dispatch], departure_timeout=REJOIN_WINDOW_S + 60)
+            )
             .to_jwt()
         )
         return {"url": s.livekit_url, "token": token, "room": room}

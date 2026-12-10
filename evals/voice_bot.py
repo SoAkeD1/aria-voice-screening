@@ -22,6 +22,7 @@ from secrets import token_hex
 from livekit import api, rtc
 from livekit.agents import inference
 
+from core.calls import REJOIN_WINDOW_S
 from core.config import get_settings
 
 RATE = 24000
@@ -140,7 +141,11 @@ class Bot:
 
 
 async def run(
-    application_id: str, drop: bool = False, leave_at: int | None = None, pause_early: bool = False
+    application_id: str,
+    drop: bool = False,
+    leave_at: int | None = None,
+    pause_early: bool = False,
+    drop_s: float = 8,
 ) -> None:
     import aiohttp
 
@@ -158,7 +163,9 @@ async def run(
         .with_identity(f"candidate-{application_id}")
         .with_ttl(timedelta(minutes=20))
         .with_grants(api.VideoGrants(room_join=True, room=room))
-        .with_room_config(api.RoomConfiguration(agents=[dispatch]))
+        .with_room_config(  # same room settings as a real candidate's (api/channels.py)
+            api.RoomConfiguration(agents=[dispatch], departure_timeout=REJOIN_WINDOW_S + 60)
+        )
         .to_jwt()
     )
     results: dict = {"room": room, "pause_cut_off": None, "interrupt_stop_s": None, "turns": 0}
@@ -173,12 +180,12 @@ async def run(
             if not await bot.wait_state("speaking", 60):
                 break
             if drop and results["turns"] == 3 and results["after_rejoin"] is None:
-                # Drop check: leave while Aria waits for an answer, come back 8 s later.
+                # Drop check: leave while Aria waits for an answer, come back drop_s later.
                 await bot.wait_state("listening", 60)
                 await asyncio.sleep(0.6)
                 results["question_before_drop"] = bot.last_aria_text
                 await bot.room.disconnect()
-                await asyncio.sleep(8)
+                await asyncio.sleep(drop_s)
                 bot = Bot(bot.tts)
                 t0 = time.monotonic()
                 await bot.connect(s.livekit_url, token)
@@ -237,8 +244,9 @@ if __name__ == "__main__":
 
     ap = argparse.ArgumentParser(description="Scripted test candidate for a voice interview.")
     ap.add_argument("application_id")
-    ap.add_argument("--drop", action="store_true", help="hang up after 3 turns, rejoin 8 s later")
+    ap.add_argument("--drop", action="store_true", help="hang up after 3 turns, then rejoin")
+    ap.add_argument("--drop-seconds", type=float, default=8, help="how long to stay away")
     ap.add_argument("--leave-at", type=int, help="leave for good after this many turns")
     ap.add_argument("--pause-early", action="store_true", help="pause in the experience answer")
     a = ap.parse_args()
-    asyncio.run(run(a.application_id, drop=a.drop, leave_at=a.leave_at, pause_early=a.pause_early))
+    asyncio.run(run(a.application_id, a.drop, a.leave_at, a.pause_early, drop_s=a.drop_seconds))

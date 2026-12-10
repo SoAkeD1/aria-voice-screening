@@ -176,6 +176,10 @@ def test_call_link_and_token(env, lk_settings):
     assert claims.video.room == body["room"] and claims.video.room_join and not body["rejoin"]
     dispatch = claims.room_config.agents[0]
     assert dispatch.agent_name == lk_settings.agent_name and app_id in dispatch.metadata
+    # the room outlives a dropped candidate for the whole rejoin wait (LiveKit's default is 20 s)
+    from core.calls import REJOIN_WINDOW_S
+
+    assert claims.room_config.departure_timeout > REJOIN_WINDOW_S
     assert client.post(f"/applications/{app_id}/call", params={"k": "1.bad"}).status_code == 403
     assert client.post(f"/applications/{app_id}/call").status_code == 403
     assert client.post("/applications/nope/call").status_code == 404

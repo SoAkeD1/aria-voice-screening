@@ -243,8 +243,11 @@ short call, and check that the candidate appears at http://localhost:3000/hr wit
 10. **Limits count more than you think.** The apply limit (5 an hour per address) counts
     rejected submissions too. The daily call budget counts calls by UTC day (it resets at
     5:30 am in India) and includes test calls. Both are in memory or per day, not per month.
-11. **LiveKit closes an empty room within seconds** of the last person leaving, so a long
-    rejoin (minutes) may need a new room. Quick rejoins are tested; long ones are not yet.
+11. **LiveKit closes a room 20 seconds after the last person leaves**, and the agent does not
+    count as a person, so a dropped candidate could not come back. Set `departure_timeout` in
+    the token's `RoomConfiguration` to cover the rejoin wait (`api/channels.py`); the agent
+    deletes the room itself when the call ends. Tested with a 75-second drop
+    (`evals/voice_bot.py --drop --drop-seconds 75`).
 12. **A scripted test caller must reach the moment it tests.** Logistics can take 7 or more
     questions; a pause test placed in the project answer never ran. Use
     `evals/voice_bot.py --pause-early`.

@@ -1,5 +1,7 @@
 # 3-minute demo script
 
+Likely questions and short answers: [demo_qa.md](demo_qa.md).
+
 **Before you start:** `DEMO_MODE=true` (four labelled sample candidates are in the list), the
 voice agent running, one browser window logged in to `/hr`, a second window on `/apply`,
 microphone tested, and the backup recording (below) open in another tab.

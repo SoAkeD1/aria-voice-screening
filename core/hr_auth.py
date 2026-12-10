@@ -6,6 +6,8 @@
 - Every HR route checks the token on the server. Candidates never get one.
 
 Make a hash:  uv run python -m core.hr_auth            (asks for the password, prints the hash)
+Add a login:  uv run python -m core.hr_auth --add you@example.com
+              (asks for the password and writes HR_USERS, and SESSION_SECRET if missing, to .env)
 """
 
 import base64
@@ -82,13 +84,52 @@ def read_session(secret: str, token: str, now: float | None = None) -> str | Non
         return None
 
 
-if __name__ == "__main__":
+def add_user_to_env(env_text: str, email: str, hashed: str) -> str:
+    """Return .env text with `email` added to HR_USERS (replacing an old hash for the same
+    email) and a SESSION_SECRET added if there is none. Other lines are kept as they are."""
+    lines = env_text.splitlines()
+    email = email.strip().lower()
+    users_at = next((i for i, ln in enumerate(lines) if ln.startswith("HR_USERS=")), None)
+    users = parse_users(lines[users_at].partition("=")[2]) if users_at is not None else {}
+    users[email] = hashed
+    line = "HR_USERS=" + ",".join(f"{e}={h}" for e, h in users.items())
+    if users_at is None:
+        lines.append(line)
+    else:
+        lines[users_at] = line
+    secret_at = next((i for i, ln in enumerate(lines) if ln.startswith("SESSION_SECRET=")), None)
+    if secret_at is None or len(lines[secret_at].partition("=")[2].strip()) < 32:
+        new = "SESSION_SECRET=" + secrets.token_urlsafe(32)
+        if secret_at is None:
+            lines.append(new)
+        else:
+            lines[secret_at] = new
+    return "\n".join(lines) + "\n"
+
+
+def _ask_password() -> str:
     import getpass
 
-    first = getpass.getpass("New HR password: ")
+    first = getpass.getpass("New HR password (nothing shows while you type): ")
     if len(first) < 10:
         raise SystemExit("Use at least 10 characters.")
     if getpass.getpass("Again: ") != first:
         raise SystemExit("The two passwords differ.")
-    print("Add this to HR_USERS in .env as  your@email=<hash>  :")
-    print(hash_password(first))
+    return first
+
+
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    if len(sys.argv) == 3 and sys.argv[1] == "--add" and "@" in sys.argv[2]:
+        env = Path(__file__).resolve().parents[1] / ".env"
+        if not env.exists():
+            raise SystemExit("No .env yet: copy .env.example to .env first.")
+        hashed = hash_password(_ask_password())
+        env.write_text(add_user_to_env(env.read_text(encoding="utf-8"), sys.argv[2], hashed),
+                       encoding="utf-8")  # fmt: skip
+        print(f"Saved. {sys.argv[2]} can log in at /hr after the app restarts.")
+    else:
+        print("Add this to HR_USERS in .env as  your@email=<hash>  :")
+        print(hash_password(_ask_password()))
