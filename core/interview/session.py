@@ -41,6 +41,16 @@ OUTCOME_STATUS = {
 }
 
 
+def spoken_first_name(full_name: str) -> str:
+    """The first name as Aria should say it. Speech engines spell out words in capitals
+    ("ANANYA" is read S-H-R-I-M-O-N), so a name typed all in capitals or all in small letters
+    becomes "Ananya". Mixed case the candidate chose ("DeSouza", "McKay") is kept."""
+    first = full_name.split()[0] if full_name.split() else ""
+    if first.isupper() or first.islower():
+        return first.title()
+    return first
+
+
 class InterviewSession:
     def __init__(
         self,
@@ -80,7 +90,7 @@ class InterviewSession:
         plans = store.list(QuestionPlan, application_id=app.id)
         if not plans:
             raise ValueError("this application has no question plan yet")
-        first = store.get(Candidate, app.candidate_id).name.split()[0]
+        first = spoken_first_name(store.get(Candidate, app.candidate_id).name)
         return cls(
             role, plans[0].plan, first, llm, model,
             store=store, application_id=app.id, channel=channel, room=room,

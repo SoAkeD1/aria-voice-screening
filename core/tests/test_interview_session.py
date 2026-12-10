@@ -260,3 +260,14 @@ def test_spoken_times_replace_estimates(setup):
     assert (first.started_ms, first.ended_ms) == (300, 9100)
     s.set_turn_times(0, 500, 100)  # nonsense is ignored
     assert store.list(TranscriptTurn, call_id=s.call.id, index=0)[0].started_ms == 300
+
+
+def test_names_typed_in_capitals_are_said_as_words():
+    from core.interview.session import spoken_first_name
+
+    assert spoken_first_name("ANANYA") == "Ananya"
+    assert spoken_first_name("ANANYA RAO") == "Ananya"
+    assert spoken_first_name("riya kapoor") == "Riya"
+    assert spoken_first_name("ANNE-MARIE D'SOUZA") == "Anne-Marie"
+    assert spoken_first_name("DeShawn Mehta") == "DeShawn"
+    assert spoken_first_name("Meera Iyer") == "Meera"
