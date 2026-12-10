@@ -46,6 +46,12 @@ PAUSE_SECOND = (
 )
 
 
+# --pause-early: the same mid-sentence pause, in the experience answer (about 3 turns in), so the
+# check costs a one-minute call instead of reaching the project question after the logistics.
+EARLY_FIRST = "I have about two years of experience, mostly"
+EARLY_SECOND = "building retrieval systems for customer support."
+
+
 def answer_for(question: str, state: dict) -> str:
     q = question.lower()
     rules = [
@@ -133,7 +139,9 @@ class Bot:
         await self.source.wait_for_playout()
 
 
-async def run(application_id: str, drop: bool = False, leave_at: int | None = None) -> None:
+async def run(
+    application_id: str, drop: bool = False, leave_at: int | None = None, pause_early: bool = False
+) -> None:
     import aiohttp
 
     s = get_settings()
@@ -203,9 +211,10 @@ async def run(application_id: str, drop: bool = False, leave_at: int | None = No
             if bot.done.is_set():
                 break
             reply = answer_for(question, state)
-            if reply == PROJECT_ANSWERS[0] and not state["paused"]:
+            early = pause_early and reply == "About two years of experience."
+            if (early or (reply == PROJECT_ANSWERS[0] and not pause_early)) and not state["paused"]:
                 state["paused"] = True
-                await bot.say(PAUSE_FIRST)
+                await bot.say(EARLY_FIRST if early else PAUSE_FIRST)
                 gap_start = time.time()
                 await bot.silence(3.0)
                 spoke = any(
@@ -213,7 +222,7 @@ async def run(application_id: str, drop: bool = False, leave_at: int | None = No
                     for e in bot.log
                 )
                 results["pause_cut_off"] = spoke
-                await bot.say(PAUSE_SECOND)
+                await bot.say(EARLY_SECOND if early else PAUSE_SECOND)
             else:
                 await bot.say(reply)
             results["turns"] += 1
@@ -230,5 +239,6 @@ if __name__ == "__main__":
     ap.add_argument("application_id")
     ap.add_argument("--drop", action="store_true", help="hang up after 3 turns, rejoin 8 s later")
     ap.add_argument("--leave-at", type=int, help="leave for good after this many turns")
+    ap.add_argument("--pause-early", action="store_true", help="pause in the experience answer")
     a = ap.parse_args()
-    asyncio.run(run(a.application_id, drop=a.drop, leave_at=a.leave_at))
+    asyncio.run(run(a.application_id, drop=a.drop, leave_at=a.leave_at, pause_early=a.pause_early))
