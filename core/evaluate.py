@@ -32,6 +32,7 @@ from core.scoring import (
     final_score,
     redact,
     score_competencies,
+    scoring_view,
     summarise,
 )
 from core.status import transition
@@ -73,10 +74,25 @@ def logistics_facts(collected: dict) -> LogisticsFacts:
     )
 
 
+def role_needs_text(cfg) -> str:
+    """What the role needs, as the scorer sees it. Shared with the Phase 8 evaluation."""
+    return f"{cfg.title} ({cfg.experience_label}). {cfg.job_description}\nMust-have: " + ", ".join(
+        cfg.must_have_skills
+    )
+
+
 def redaction_terms(store: Store, app: Application) -> tuple[list[str], list[str]]:
     cand = store.get(Candidate, app.candidate_id)
-    names = [cand.name, *cand.name.split()]
-    places = [cand.location] if cand.location else []
+    role = load_role(store.get(Role, app.role_id).config_key)
+    return scoring_redaction_terms(cand.name, cand.location, role.config)
+
+
+def scoring_redaction_terms(name: str, location: str, cfg) -> tuple[list[str], list[str]]:
+    """Names and places to hide from the scorer. The office city is hidden too, always: hiding
+    it only when the candidate lives there would tell the scorer who lives near the office."""
+    names = [name, *name.split()]
+    office = cfg.logistics_rules
+    places = [p for p in (location, office.office_city, office.office_area) if p]
     return names, places
 
 
@@ -128,16 +144,16 @@ def _evaluate(store: Store, app: Application, call: Call, llm: LLM, model: str) 
     cfg, rubric = role.config, role.rubric
     names, places = redaction_terms(store, app)
     rows = sorted(store.list(TranscriptTurn, call_id=call.id), key=lambda t: t.index)
-    turns = [Turn(t.index, t.speaker, redact(t.text, names, places), t.phase) for t in rows]
+    turns = scoring_view(
+        [Turn(t.index, t.speaker, redact(t.text, names, places), t.phase) for t in rows]
+    )
 
     reasons: list[str] = []
     technical = [t for t in turns if t.speaker == "candidate" and t.phase >= 3]
     if technical:
-        role_needs = (
-            f"{cfg.title} ({cfg.experience_label}). {cfg.job_description}\nMust-have: "
-            + ", ".join(cfg.must_have_skills)
+        results = score_competencies(
+            llm, model, rubric, cfg.competency_weights, turns, role_needs_text(cfg)
         )
-        results = score_competencies(llm, model, rubric, cfg.competency_weights, turns, role_needs)
         summary, summary_notes = summarise(llm, model, turns, results)
         reasons += summary_notes
     else:  # the call ended before any technical question: nothing to rate, no LLM calls

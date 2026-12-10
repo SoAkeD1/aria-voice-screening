@@ -126,7 +126,7 @@ def report(rows: list[dict], model: str) -> str:
 
 def main() -> None:
     s = get_settings()
-    llm, model = get_llm(live=True), s.llm_scoring_model
+    llm, model = get_llm(), s.llm_scoring_model  # background: long timeout, more retries
     sample = sample_turns()
     rows = [run_one("Sample call (problem statement)", sample, llm, model)]
     rows.append(run_one("Buzzword-only answers", buzzword_turns(sample), llm, model))

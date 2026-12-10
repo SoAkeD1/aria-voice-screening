@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from core.llm import LLM, LLMError
 from core.rubric import Competency, Rubric
 
-PROMPT_VERSION = "score-v1"
+PROMPT_VERSION = "score-v2"  # v2: phase 1-2 answers hidden from the scorer
 SUMMARY_PROMPT_VERSION = "summary-v1"
 RUNS = 3
 SPREAD_FOR_REVIEW = 2  # ratings that differ by this much or more go to a person
@@ -60,11 +60,18 @@ def median_rating(ratings: list[int | None]) -> tuple[int | None, bool]:
 
 # --------------------------------------------------------------------------- redaction
 
+# Words before the keyword may be initials (D.Y.) or hold inner dots, but not end a sentence ("Pune. DY
+# Patil College" must not swallow "Pune."). Up to two capitalised words after it are the place
+# ("Shri Shivaji College Latur"); a lone "I" is not, as in "Panjab University I joined".
 _COLLEGE = re.compile(
-    r"\b(?:(?:[A-Z][\w.&'-]*|of|and|the)\s+){0,6}"
+    r"\b(?:(?:(?:[A-Z]\.){1,4}|[A-Z](?:[\w&'-]|\.(?=\w))*|of|and|the)\s+){0,6}"
     r"(?:University|Institute|College|Academy|Vidyalaya|Vidyapeeth|School)"
-    r"(?:\s+of(?:\s+[A-Z][\w.&'-]*){1,5})?"
-    r"|\b(?:IIT|IIIT|NIT|BITS|VIT|IISc)(?:\s+[A-Z][a-z]+)?\b"
+    r"(?:\s+of(?:\s+[A-Z](?:[\w&'-]|\.(?=\w))*){1,5})?"
+    r"(?:\s+[A-Z][a-z]+){0,2}"
+    # Common Indian short forms that carry no keyword. No list is complete: see scoring_view.
+    r"|\b(?:IIT|IIIT|NIT|BITS|VIT|IISc|IIM|VJTI|COEP|PICT|VNIT|SVNIT|MNIT|MANIT|NSUT|NSIT|DTU|"
+    r"AKTU|LNCT|SGSITS|PEC|PSG|SRM|KIIT|RVCE|BMSCE|MSRIT|PES|CUSAT|JNTU|GTU|SPPU|AMU|BHU|JMI)"
+    r"(?:\s+[A-Z][a-z]+)?\b"
 )
 _GENDERED = {
     "he": "they", "she": "they", "him": "them", "her": "their", "his": "their",
@@ -86,6 +93,20 @@ def redact(text: str, names: list[str], places: list[str]) -> str:
 
 
 # --------------------------------------------------------------------------- transcript
+
+NOT_SCORED = "(answer about logistics and background: not used for rating)"
+
+
+def scoring_view(turns: list["Turn"]) -> list["Turn"]:
+    """What the scorer reads. The candidate's phase 1-2 answers (consent, experience, city,
+    college, notice, salary) are never rated, and they are where college names, home towns and
+    pay sit; no pattern can catch every college, so the scorer simply does not see them."""
+    return [
+        Turn(t.index, t.speaker, NOT_SCORED, t.phase)
+        if t.speaker == "candidate" and t.phase <= 2
+        else t
+        for t in turns
+    ]
 
 
 @dataclass

@@ -19,6 +19,7 @@ from core.models import (
 )
 from core.roles import load_role
 from core.scoring import (
+    PROMPT_VERSION,
     Rating,
     RatingSet,
     Summary,
@@ -28,6 +29,7 @@ from core.scoring import (
     quote_ok,
     redact,
     score_competencies,
+    scoring_view,
     to_100,
 )
 from core.store import JsonStore
@@ -201,7 +203,7 @@ def test_score_job_saves_evaluation_and_moves_to_scored(stored):
     [ev] = store.list(Evaluation, call_id=call.id)
     assert ev.final_score == 75.0 and ev.coverage_pct == 100.0 and not ev.needs_review
     assert ev.model == "gemini-test" and ev.rubric_version == "ai_engineer_v1"
-    assert ev.prompt_version.startswith("score-v1")
+    assert ev.prompt_version.startswith(PROMPT_VERSION)
     assert len(store.list(CompetencyScore, evaluation_id=ev.id)) == len(WEIGHTS)
     assert ev.summary["strengths"][0]["turn_indices"] == [1]
     assert ev.summary["concerns"] == []  # its only citation was Aria's turn: dropped
@@ -245,3 +247,38 @@ def test_scoring_is_queued_when_a_call_ends(stored):
     assert len(jobs) == 1 and jobs[0].payload == {"application_id": app.id, "call_id": call.id}
     queue_scoring(store, call, ApplicationStatus.DECLINED)
     assert len(store.list(Job, kind=SCORE_JOB)) == 1
+
+
+def test_colleges_are_hidden_without_eating_nearby_words():
+    assert redact("I'm in Latur, I studied at Shri Shivaji College Latur and joined", [], []) == (
+        "I'm in Latur, I studied at [college] and joined"
+    )
+    assert (
+        redact("Pune. DY Patil College of Engineering.", [], ["Pune"]) == "[location]. [college]."
+    )
+    assert redact("Panjab University I joined", [], []) == "[college] I joined"
+    assert redact("I started right after VJTI Mumbai", [], []) == "I started right after [college]"
+    assert redact("D.Y. Patil University", [], []) == "[college]"
+
+
+def test_office_city_is_always_hidden():
+    from core.evaluate import scoring_redaction_terms
+    from core.roles import load_role
+
+    cfg = load_role("ai_engineer").config
+    _, near = scoring_redaction_terms("Meera Iyer", "Pune", cfg)
+    _, far = scoring_redaction_terms("Rohit", "Latur", cfg)
+    line = "three days a week from our Hinjawadi office in Pune"
+    assert redact(line, [], near) == redact(line, [], far)
+
+
+def test_scorer_never_sees_phase_1_2_answers():
+    turns = [
+        Turn(0, "agent", "Where are you based?", 2),
+        Turn(1, "candidate", "Nagpur, VNIT, expecting 13 LPA", 2),
+        Turn(2, "candidate", "I added BM25 next to embeddings", 3),
+    ]
+    view = scoring_view(turns)
+    assert view[0].text == "Where are you based?"
+    assert "VNIT" not in view[1].text and "LPA" not in view[1].text
+    assert view[2].text == "I added BM25 next to embeddings"
