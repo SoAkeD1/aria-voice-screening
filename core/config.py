@@ -44,6 +44,14 @@ class Settings(BaseSettings):
     # Text LLMs. The interviewer must be fast; the scorer must be strong.
     llm_provider: str = Field(default="gemini", alias="LLM_PROVIDER")
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+    # Optional key from a second Google project (its own free daily quota). Used only after the
+    # main key reports its daily quota is used up.
+    gemini_api_key_backup: str = Field(default="", alias="GEMINI_API_KEY_BACKUP")
+
+    @property
+    def gemini_api_keys(self) -> list[str]:
+        return [k for k in (self.gemini_api_key, self.gemini_api_key_backup) if k]
+
     llm_interview_model: str = Field(default="gemini-3.5-flash-lite", alias="LLM_INTERVIEW_MODEL")
     llm_scoring_model: str = Field(default="gemini-3.6-flash", alias="LLM_SCORING_MODEL")
     # Before the call (resume reading, question plan). Lite: the free daily quota of the stronger

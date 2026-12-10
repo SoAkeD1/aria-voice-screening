@@ -18,14 +18,14 @@ from core.resume_extract import Project, VerifiedFacts
 from core.resume_text import normalize
 from core.roles import RoleConfig
 
-PROMPT_VERSION = "plan-v1"
-MAX_WORDS = 35
+PROMPT_VERSION = "plan-v2"  # v2: main question under 22 words, 25-word cap
+MAX_WORDS = 25  # spoken questions must be easy to hold in mind
 
 SYSTEM = """You write interview questions for Aria, a voice assistant running a first-round
 phone screen. You get one project, quoted from the candidate's resume.
 
 Write three questions, each spoken aloud on its own:
-1. main: ask what went wrong (or was hardest) in this project and what they changed to fix it.
+1. main (under 22 words): ask what went wrong (or was hardest) in this project and what they changed to fix it.
    Mention the project briefly so the candidate knows which one you mean.
 2. follow_up_why: ask why they chose that approach.
 3. follow_up_measure: ask how they measured or checked the result. If the quote states a result,

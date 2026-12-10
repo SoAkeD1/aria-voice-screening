@@ -134,13 +134,18 @@ class QuestionPlan(Record):
 class Call(Record):
     collection: ClassVar[str] = "calls"
     application_id: str
-    channel: Literal["browser", "phone"] = "browser"
+    channel: Literal["browser", "phone", "text"] = "browser"
     started_at: datetime | None = None
     ended_at: datetime | None = None
     recording_consent_at: datetime | None = None  # spoken yes; recording starts only after this
     recording_file: str | None = None
-    end_reason: str | None = None
+    end_reason: str | None = (
+        None  # completed | rescheduled | declined_recording | stopped | no_response
+    )
     current_phase: int = 1
+    collected_facts: dict = {}  # logistics facts the candidate stated
+    flags: list[str] = []  # e.g. non_english, manipulation_attempt, distressed, llm_error
+    asked_targets: list[str] = []  # rubric and logistics ids that were asked about
 
 
 class TranscriptTurn(Record):

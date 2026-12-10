@@ -151,5 +151,6 @@ def main() -> None:
     OUT_MD.write_text(md(rows, settings.llm_prep_model), encoding="utf-8")
     print(f"wrote {OUT_MD.relative_to(ROOT)}")
 
+
 if __name__ == "__main__":
     main()

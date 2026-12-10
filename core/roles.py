@@ -55,6 +55,48 @@ class TechnicalFallback(Strict):
     follow_ups: list[str] = Field(min_length=2, max_length=2)
 
 
+class ScriptQuestion(Strict):
+    target: str
+    text: str
+    draft: bool = False  # new wording that still needs HR review
+
+
+REQUIRED_LINES = {
+    "confirm_logistics", "redirect", "repeat", "silence", "long_answer", "is_human",
+    "how_did_i_do", "hr_follow_up", "distress", "reschedule_close", "refuse_recording_close",
+    "stop_close", "no_response_close", "technical_close", "closing",
+}  # fmt: skip
+
+
+class InterviewScript(Strict):
+    words_per_second: float = Field(gt=0)
+    opening: str
+    consent: str
+    phase_intros: dict[int, str]
+    questions: dict[int, list[ScriptQuestion]]
+    lines: dict[str, str]
+
+    @model_validator(mode="after")
+    def complete(self):
+        missing = REQUIRED_LINES - set(self.lines)
+        if missing:
+            raise ValueError(f"interview.lines is missing: {', '.join(sorted(missing))}")
+        if set(self.phase_intros) != {2, 3, 4, 5, 6}:
+            raise ValueError("interview.phase_intros needs exactly phases 2 to 6")
+        for phase in (4, 5, 6):
+            if not self.questions.get(phase):
+                raise ValueError(
+                    f"interview.questions needs at least one question for phase {phase}"
+                )
+        for phase, qs in self.questions.items():
+            for q in qs:
+                if q.text.count("?") != 1:
+                    raise ValueError(
+                        f"phase {phase} {q.target}: a question must contain exactly one '?'"
+                    )
+        return self
+
+
 class RoleConfig(Strict):
     key: str = Field(pattern=r"^[a-z0-9_]+$")
     title: str
@@ -74,6 +116,7 @@ class RoleConfig(Strict):
     response_time: str
     relevance_keywords: list[str] = Field(min_length=1)
     technical_fallback: TechnicalFallback
+    interview: InterviewScript
 
     @model_validator(mode="after")
     def weights_total_100(self):

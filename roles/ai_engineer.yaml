@@ -83,3 +83,46 @@ technical_fallback:
   follow_ups:
     - "Why did you choose that approach over the other options you had?"
     - "How did you know the change actually worked?"
+
+# Phase 3: the interview script. Code decides what comes next; these are the words.
+# {placeholders} are filled by code. Questions with draft: true are new and need HR review; the
+# others are the approved rubric questions, lightly shortened for speech.
+interview:
+  words_per_second: 2.5  # text mode estimates speaking time from word count
+  opening: "Hi {first_name}, this is Aria, an AI assistant calling from {company} about your application for the {title} role. Is now a good time for a short interview of about eight minutes?"
+  consent: "Before we begin, I'm an automated assistant, and this call is recorded and transcribed so the hiring team can review it. Is that okay with you?"
+  phase_intros:
+    2: "Thank you. First, a few quick details."
+    3: "Thanks. Now I'd like to talk about your work."
+    4: "Thank you. A few questions about how you work."
+    5: "Now a little about working with others."
+    6: "And finally, a couple of questions about your direction."
+  questions:  # role-level, per phase, most important first. Phases 2 and 3 come from the question plan.
+    4:
+      - {target: C07, text: "Tell me about a task you owned from start to finish. What did you do when it got stuck?", draft: true}
+      - {target: P06, text: "What motivates you when a technical problem is unclear?"}
+      - {target: P03, text: "What can you own on your own, and where do you still need guidance?"}
+    5:
+      - {target: C09, text: "Tell me about a time someone criticised your work. What did you do next?", draft: true}
+      - {target: P04, text: "What qualities do you value in the people you work with?"}
+    6:
+      - {target: P07, text: "When would you keep experimenting on something rather than ship it?"}
+      - {target: P02, text: "Where do you want to grow in the next two to three years?"}
+      - {target: P01, text: "Which parts of AI engineering do you enjoy most, and why?"}
+      - {target: H07, text: "What responsibilities are you hoping for in your next role?"}
+  lines:
+    confirm_logistics: "Just to confirm, {summary}. Is that right?"
+    redirect: "Let's come back to the question. {question}"
+    repeat: "Sorry, I didn't quite catch that. {question}"
+    silence: "Are you still there? {question}"
+    long_answer: "Thank you, that's helpful context."
+    is_human: "I'm Aria, an AI assistant. A person on the hiring team reviews every call."
+    how_did_i_do: "I don't assess answers during the call. The hiring team reviews every screening."
+    hr_follow_up: "That's a good question for the hiring team, and they'll follow up on it."
+    distress: "I'm sorry if this feels difficult. Would you like to stop here, or carry on?"
+    reschedule_close: "No problem at all. The hiring team will contact you to find a better time. Thank you, and have a good day."
+    refuse_recording_close: "That's completely fine. Thank you for letting me know. A member of the hiring team will contact you directly. Have a good day."
+    stop_close: "Of course. Thank you for your time today. Have a good day."
+    technical_close: "I'm sorry, I'm having a technical problem on my side. The hiring team will contact you to continue. Goodbye."
+    no_response_close: "I can't seem to hear you, so I'll end the call here. The hiring team will follow up. Goodbye."
+    closing: "Thank you, {first_name}, that's all my questions. {next_round} You should hear back {response_time}. Have a good day."

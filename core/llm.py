@@ -28,6 +28,43 @@ class LLM(Protocol):
     ) -> T: ...
 
 
+def is_daily_quota(exc: Exception) -> bool:
+    text = str(exc)
+    return "429" in text and ("PerDay" in text or "per day" in text.lower())
+
+
+class KeyedClient:
+    """A google-genai client that moves to the next API key when the current key's daily quota
+    is used up. Keys are never logged; only their position ("key 2 of 2") is."""
+
+    def __init__(self, api_keys: list[str], timeout_ms: int):
+        from google import genai
+        from google.genai import types
+
+        if not api_keys:
+            raise LLMError("GEMINI_API_KEY is empty in .env")
+        self._clients = [
+            genai.Client(api_key=k, http_options=types.HttpOptions(timeout=timeout_ms))
+            for k in api_keys
+        ]
+        self.index = 0
+
+    def generate_content(self, **kwargs):
+        while True:
+            try:
+                return self._clients[self.index].models.generate_content(**kwargs)
+            except Exception as exc:
+                if is_daily_quota(exc) and self.index + 1 < len(self._clients):
+                    self.index += 1
+                    log.warning(
+                        "daily quota used up; switching to key %d of %d",
+                        self.index + 1,
+                        len(self._clients),
+                    )
+                    continue
+                raise
+
+
 def classify_error(exc: Exception) -> str:
     """'rate_limit' (wait and retry), 'transient' (back off and retry) or 'fatal' (give up)."""
     text = str(exc)
@@ -48,13 +85,14 @@ class GeminiLLM:
     MAX_TRIES = 4
     TIMEOUT_MS = 60_000  # one request; without this a stalled call blocks the worker forever
 
-    def __init__(self, api_key: str):
-        from google import genai
-        from google.genai import types
-
-        self._client = genai.Client(
-            api_key=api_key, http_options=types.HttpOptions(timeout=self.TIMEOUT_MS)
-        )
+    def __init__(self, api_keys: str | list[str], *, live: bool = False):
+        # Live (during a call): the candidate is waiting, so one quick retry and a short timeout;
+        # the interview has a safe fallback. Background jobs can afford to wait and retry.
+        self.live = live
+        if live:
+            self.MAX_TRIES, self.TIMEOUT_MS, self.RATE_LIMIT_WAIT_S = 2, 10_000, 1
+        keys = [api_keys] if isinstance(api_keys, str) else api_keys
+        self._client = KeyedClient(keys, self.TIMEOUT_MS)
 
     def generate_json(self, *, system, prompt, schema, model, temperature=0.2):
         from google.genai import types
@@ -70,9 +108,7 @@ class GeminiLLM:
         last_error: Exception | None = None
         for attempt in range(1, self.MAX_TRIES + 1):
             try:
-                reply = self._client.models.generate_content(
-                    model=model, contents=prompt, config=config
-                )
+                reply = self._client.generate_content(model=model, contents=prompt, config=config)
                 return schema.model_validate_json(reply.text)
             except ValidationError as exc:  # answered, but not in the shape we asked for
                 last_error = exc
@@ -82,7 +118,12 @@ class GeminiLLM:
                 kind = classify_error(exc)
                 if kind == "fatal" or attempt == self.MAX_TRIES:
                     break  # e.g. daily quota used up or a bad key: waiting will not help
-                wait = self.RATE_LIMIT_WAIT_S if kind == "rate_limit" else 5 * 2 ** (attempt - 1)
+                if self.live:
+                    wait = 1
+                elif kind == "rate_limit":
+                    wait = self.RATE_LIMIT_WAIT_S
+                else:
+                    wait = 5 * 2 ** (attempt - 1)
                 log.warning("LLM %s (try %d); waiting %ss: %s", kind, attempt, wait, str(exc)[:120])
                 time.sleep(wait)
         raise LLMError(
@@ -102,10 +143,11 @@ class FakeLLM:
         return schema.model_validate(json.loads(json.dumps(self.responder(schema, system, prompt))))
 
 
-def get_llm() -> LLM:
+def get_llm(*, live: bool = False) -> LLM:
+    """`live=True` for calls made while a candidate is waiting (short timeout, one retry)."""
     settings = get_settings()
     if settings.llm_provider == "gemini":
         if not settings.gemini_api_key:
             raise LLMError("GEMINI_API_KEY is empty in .env")
-        return GeminiLLM(settings.gemini_api_key)
+        return GeminiLLM(settings.gemini_api_keys, live=live)
     raise LLMError(f"unknown LLM_PROVIDER: {settings.llm_provider}")
