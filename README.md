@@ -68,14 +68,25 @@ Deploy: one Oracle free VM, see [docs/deploy_oracle.md](docs/deploy_oracle.md).
 
 Checks: `npm run test` (Python tests), `npm run lint`, and in `web/`: `npx tsc --noEmit -p .`.
 
+## Screenshots
+
+Demo data (`DEMO_MODE=true`), not real people.
+
+| Ranked list for HR | One candidate: summary, logistics flags, transcript |
+|---|---|
+| ![Ranked candidates with a separate needs-review box](docs/screenshots/hr_ranked_list.jpg) | ![Candidate page](docs/screenshots/hr_candidate.jpg) |
+| **Every rating quotes the candidate** (click a quote to hear it) | **Application form** |
+| ![Competency ratings with quoted evidence](docs/screenshots/hr_ratings_evidence.jpg) | ![Application form](docs/screenshots/apply_form.jpg) |
+
 ## Results so far
 
 | What | Result |
 |---|---|
 | Voice reply delay (end of speech to Aria's voice) | median 1.51 s, 95th percentile 2.10 s ([docs/phase4_latency.md](docs/phase4_latency.md)) |
 | Dropped call | rejoined the same room in 6.8 s; Aria repeated the open question |
-| Automated tests | 219 passing |
-| Scoring accuracy against human ratings | Phase 8, not measured yet |
+| Automated tests | 230 passing |
+| Cost per interview | about $0.23 to $0.30 (₹20 to ₹26) with paid Gemini ([docs/cost_per_interview.md](docs/cost_per_interview.md)) |
+| Scoring accuracy against human ratings | Phase 8: set up, waiting for hand scores ([docs/evaluation_report.md](docs/evaluation_report.md)) |
 
 ## Limitations
 

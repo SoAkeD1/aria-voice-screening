@@ -3,6 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* The pages are designed light only. Without this, a phone in dark mode draws form
+     controls dark while the text stays dark, and candidates cannot read what they type. */
+  color-scheme: light;
 }
 
 @theme inline {

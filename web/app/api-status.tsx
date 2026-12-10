@@ -37,7 +37,7 @@ export function ApiStatus() {
       role="status"
       data-testid="api-status"
       data-state={state}
-      className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300"
+      className="flex items-center gap-2 text-sm text-zinc-700"
     >
       <span className={`h-2 w-2 rounded-full ${DOTS[state]}`} aria-hidden />
       {LABELS[state]}

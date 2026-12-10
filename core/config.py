@@ -88,9 +88,9 @@ class Settings(BaseSettings):
     # Applications untouched for this many days are deleted with all their data. 0 = keep.
     retention_days: int = Field(default=90, alias="RETENTION_DAYS")
     # Daily spending limit on calls: new calls stop for the day once the estimated voice cost of
-    # today's calls reaches the budget. CALL_COST_USD is measured from real usage (docs/costs.md).
+    # today's calls reaches the budget. CALL_COST_USD: measured, see docs/cost_per_interview.md.
     daily_call_budget_usd: float = Field(default=2.0, alias="DAILY_CALL_BUDGET_USD")
-    call_cost_usd: float = Field(default=0.15, alias="CALL_COST_USD")
+    call_cost_usd: float = Field(default=0.25, alias="CALL_COST_USD")
     # Per client address, per hour.
     apply_rate_per_hour: int = Field(default=5, alias="APPLY_RATE_PER_HOUR")
     call_rate_per_hour: int = Field(default=20, alias="CALL_RATE_PER_HOUR")

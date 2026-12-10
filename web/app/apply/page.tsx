@@ -8,7 +8,7 @@ export default function ApplyPage() {
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium tracking-wide text-zinc-500">Aria</p>
         <h1 className="text-2xl font-semibold tracking-tight">Apply for a role</h1>
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="text-zinc-600">
           After you apply, Aria, an AI assistant, reads your resume and prepares a short voice
           interview of about 10 minutes. A person on the hiring team makes every decision.
         </p>
