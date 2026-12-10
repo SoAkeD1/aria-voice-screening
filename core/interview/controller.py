@@ -17,7 +17,13 @@ from core.interview.speech import amount_words, check_ack, check_line, number_wo
 from core.roles import RoleConfig
 
 Outcome = Literal[
-    "completed", "rescheduled", "declined_recording", "stopped", "no_response", "technical_error"
+    "completed",
+    "rescheduled",
+    "declined_recording",
+    "stopped",
+    "no_response",
+    "technical_error",
+    "time_limit",
 ]
 LONG_ANSWER_WORDS = 120
 ANSWER_NOT_QUESTION_WORDS = 60
@@ -72,6 +78,7 @@ class InterviewController:
         self.repeated = False
         self.answers_in_row = 0
         self.silences = 0
+        self.silence_moved_on = False
         self.awaiting: Literal["distress_check"] | None = None
         self.distress_checked = False
         self.long_answer_said = False  # the distress check is offered once per interview
@@ -107,12 +114,31 @@ class InterviewController:
     def speech_seconds(self, text: str) -> float:
         return len(text.split()) / self.script.words_per_second
 
+    def time_limit_close(self) -> Move:
+        """The call reached its hard limit (12 minutes in voice): close politely."""
+        self._guard_open()
+        return self._close("time_limit_close", "time_limit")
+
+    def technical_close(self) -> Move:
+        """End the call because of a failure on our side (provider error, dropped call)."""
+        self._guard_open()
+        return self._close("technical_close", "technical_error")
+
     def on_silence(self) -> Move:
+        """Called after a long quiet (about 16 s, then about 30 s, in voice). First the question
+        is repeated. The second time, once the interview is under way, Aria moves on to the next
+        question (only once per call); otherwise she closes politely."""
         self._guard_open()
         self.silences += 1
-        if self.silences >= MAX_SILENCES:
-            return self._close("no_response_close", "no_response")
-        return self._say(self._fill(self.lines["silence"], question=self.current.text), "repeat")
+        if self.silences < MAX_SILENCES:
+            return self._say(
+                self._fill(self.lines["silence"], question=self.current.text), "repeat"
+            )
+        if self.phase >= 2 and not self.silence_moved_on:
+            self.silence_moved_on = True
+            self.silences = 0
+            return self._advance("Let's move on.")
+        return self._close("no_response_close", "no_response")
 
     def on_candidate(self, text: str, a: TurnAnalysis, *, llm_failed: bool = False) -> Move:
         """`llm_failed`: the analysis is a keyword fallback because the LLM could not be reached.

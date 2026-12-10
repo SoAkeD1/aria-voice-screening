@@ -52,6 +52,10 @@ competency_weights:
 # A final score needs rated competencies covering at least this share of total weight.
 coverage_threshold_pct: 70
 
+# Ranking ties: first technical depth (Engineering + AI engineering), then ownership.
+# Logistics never change the score or the rank; they show as flags.
+tie_breakers: [[C01, C02], [C07]]
+
 # What each call phase tries to learn. C = scored, H = logistics flag, P = notes only.
 # Phase 3 has 170 s (build prompt: 120 s) because it carries 85 of 100 scored points. Approved 2026-12-09.
 phases:
@@ -115,6 +119,7 @@ interview:
     redirect: "Let's come back to the question. {question}"
     repeat: "Sorry, I didn't quite catch that. {question}"
     silence: "Are you still there? {question}"
+    silence_gentle: "Take your time. I'm listening."
     long_answer: "Thank you, that's helpful context."
     is_human: "I'm Aria, an AI assistant. A person on the hiring team reviews every call."
     how_did_i_do: "I don't assess answers during the call. The hiring team reviews every screening."
@@ -124,5 +129,7 @@ interview:
     refuse_recording_close: "That's completely fine. Thank you for letting me know. A member of the hiring team will contact you directly. Have a good day."
     stop_close: "Of course. Thank you for your time today. Have a good day."
     technical_close: "I'm sorry, I'm having a technical problem on my side. The hiring team will contact you to continue. Goodbye."
+    time_limit_close: "We've reached the end of our time. Thank you for talking with me. The hiring team will review this call and follow up. Goodbye."
+    welcome_back: "Welcome back. Let's carry on. {question}"
     no_response_close: "I can't seem to hear you, so I'll end the call here. The hiring team will follow up. Goodbye."
     closing: "Thank you, {first_name}, that's all my questions. {next_round} You should hear back {response_time}. Have a good day."

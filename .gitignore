@@ -27,3 +27,8 @@ node_modules/
 Thumbs.db
 .vscode/
 .idea/
+
+# Third-party agent skills installed with `npx skills add` (design guidance for Phase 7)
+/.agents/
+/.claude/skills/
+/skills-lock.json

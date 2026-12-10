@@ -12,15 +12,58 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* ---- Shared interaction rules (from the design-engineering guide) ----
+   The HR pages are used many times a day, so motion stays small: a quick press on buttons,
+   colour changes under 200 ms, nothing that moves because the page scrolled. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.press {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row-link:hover {
+    background-color: #f4f4f5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press {
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Small inline controls get a full-size tap target on touch screens. */
+@media (pointer: coarse) {
+  .tap {
+    display: inline-flex;
+    min-height: 44px;
+    min-width: 44px;
+    align-items: center;
+    justify-content: center;
+  }
 }

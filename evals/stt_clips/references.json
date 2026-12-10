@@ -1,0 +1,17 @@
+[
+  {"id": "01", "text": "My name is Arjun Menon and I built a RAG pipeline using LangChain and FAISS.", "terms": ["Arjun Menon", "RAG", "LangChain", "FAISS"]},
+  {"id": "02", "text": "We combined BM25 with dense embeddings and added a reranker on top.", "terms": ["BM25", "embeddings", "reranker"]},
+  {"id": "03", "text": "I am currently based in Hinjawadi, Pune, and my notice period is thirty days.", "terms": ["Hinjawadi", "Pune", "notice period"]},
+  {"id": "04", "text": "Priya Kannan and I deployed the FastAPI service on AWS with Docker.", "terms": ["Priya Kannan", "FastAPI", "AWS", "Docker"]},
+  {"id": "05", "text": "My expected CTC is eighteen LPA and I can join within forty five days.", "terms": ["CTC", "LPA"]},
+  {"id": "06", "text": "We stored the vectors in Pinecone and later moved to PostgreSQL with pgvector.", "terms": ["Pinecone", "PostgreSQL", "pgvector"]},
+  {"id": "07", "text": "Rohan Bhat fine-tuned a LoRA adapter on Hugging Face for the classifier.", "terms": ["Rohan Bhat", "LoRA", "Hugging Face"]},
+  {"id": "08", "text": "I evaluated the chatbot with a golden set and tracked precision and recall.", "terms": ["golden set", "precision", "recall"]},
+  {"id": "09", "text": "Isha Deshmukh wrote the prompt templates and I handled the tool calling.", "terms": ["Isha Deshmukh", "prompt", "tool calling"]},
+  {"id": "10", "text": "The latency dropped from eleven minutes to four minutes after hybrid retrieval.", "terms": ["latency", "hybrid retrieval"]},
+  {"id": "11", "text": "We used Gemini and GPT models through LiteLLM with retry logic.", "terms": ["Gemini", "GPT", "LiteLLM"]},
+  {"id": "12", "text": "Aditya Singh set up Kubernetes and Redis for the queue workers.", "terms": ["Aditya Singh", "Kubernetes", "Redis"]},
+  {"id": "13", "text": "Meera Nair and I built a PyTorch model for invoice extraction with OCR.", "terms": ["Meera Nair", "PyTorch", "OCR"]},
+  {"id": "14", "text": "I added PII redaction before sending tickets to the LLM API.", "terms": ["PII", "LLM", "API"]},
+  {"id": "15", "text": "Dev Patel used MongoDB and Streamlit for the internal dashboard.", "terms": ["Dev Patel", "MongoDB", "Streamlit"]}
+]

@@ -135,3 +135,107 @@ def test_empty_form_reports_every_field(env):
     assert res.status_code == 422
     assert set(fields) == {"name", "email", "phone", "location", "consent", "resume"}
     assert fields["name"] == "Please fill this in."
+
+
+@pytest.fixture
+def lk_settings(monkeypatch):
+    from api import main
+
+    fake = main.settings.model_copy(
+        update={"livekit_url": "wss://test.livekit.cloud", "livekit_api_key": "APItest",
+                "livekit_api_secret": "s" * 40}
+    )  # fmt: skip
+    monkeypatch.setattr(main, "settings", fake)
+    monkeypatch.setattr(worker, "get_settings", lambda: type("S", (), {"llm_prep_model": "fake"})())
+    return fake
+
+
+def call_link(client, app_id):
+    return client.get(f"/applications/{app_id}/status").json().get("call_link")
+
+
+def join(client, link):
+    path, _, key = link.partition("?k=")
+    app_id = path.rsplit("/", 1)[-1]
+    return client.post(f"/applications/{app_id}/call", params={"k": key})
+
+
+def test_call_link_and_token(env, lk_settings):
+    from livekit import api as lk
+
+    client, store, _ = env
+    app_id = apply(client).json()["application_id"]
+    assert call_link(client, app_id) is None  # not prepared yet: no link
+    worker.run_once(store, fake_llm())
+    link = call_link(client, app_id)
+    assert link.startswith(f"/call/{app_id}?k=")
+    res = join(client, link)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    claims = lk.TokenVerifier("APItest", "s" * 40).verify(body["token"])
+    assert claims.video.room == body["room"] and claims.video.room_join and not body["rejoin"]
+    dispatch = claims.room_config.agents[0]
+    assert dispatch.agent_name == lk_settings.agent_name and app_id in dispatch.metadata
+    assert client.post(f"/applications/{app_id}/call", params={"k": "1.bad"}).status_code == 403
+    assert client.post(f"/applications/{app_id}/call").status_code == 403
+    assert client.post("/applications/nope/call").status_code == 404
+
+
+def test_expired_call_link(env, lk_settings, monkeypatch):
+    from core import call_links
+
+    client, store, _ = env
+    app_id = apply(client).json()["application_id"]
+    worker.run_once(store, fake_llm())
+    link = call_link(client, app_id)
+    later = __import__("time").time() + (call_links.LINK_DAYS + 1) * 86400
+    monkeypatch.setattr(call_links.time, "time", lambda: later)
+    assert join(client, link).status_code == 410
+
+
+def test_rejoin_goes_back_to_the_same_room(env, lk_settings):
+    from core.models import Call
+
+    client, store, _ = env
+    app_id = apply(client).json()["application_id"]
+    worker.run_once(store, fake_llm())
+    link = call_link(client, app_id)
+    first = join(client, link).json()
+    # the voice worker started the call in that room
+    store.insert(
+        Call(application_id=app_id, started_at=now(), heartbeat_at=now(), room=first["room"])
+    )
+    app = store.get(Application, app_id)
+    app.status = S.IN_CALL
+    store.update(app)
+    again = join(client, call_link(client, app_id)).json()
+    assert again["room"] == first["room"] and again["rejoin"] is True
+
+
+def test_worker_death_leaves_a_clear_status(env):
+    from datetime import timedelta
+
+    from core.calls import close_abandoned_calls
+    from core.models import Call
+
+    client, store, _ = env
+    app_id = apply(client).json()["application_id"]
+    app = store.get(Application, app_id)
+    app.status = S.IN_CALL
+    store.update(app)
+    old = now() - timedelta(minutes=3)
+    store.insert(Call(application_id=app_id, started_at=old, heartbeat_at=old, room="r1"))
+    store.insert(Call(application_id=app_id, started_at=now(), heartbeat_at=now(), room="r2"))
+    assert close_abandoned_calls(store) == 1  # only the call with a stale heartbeat
+    saved = store.get(Application, app_id)
+    assert saved.status == S.INCOMPLETE and "unexpectedly" in saved.status_reason
+    assert close_abandoned_calls(store) == 0  # safe to run again
+
+
+def test_jobs_cut_off_by_a_stopped_worker_run_again(env):
+    client, store, _ = env
+    apply(client)
+    job = store.claim_next_job()  # running, then the worker "dies"
+    assert worker.requeue_orphans(store) == 1
+    assert store.get(Job, job.id).status == JobStatus.QUEUED
+    assert worker.requeue_orphans(store) == 0

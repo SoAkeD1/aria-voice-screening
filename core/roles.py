@@ -62,9 +62,10 @@ class ScriptQuestion(Strict):
 
 
 REQUIRED_LINES = {
-    "confirm_logistics", "redirect", "repeat", "silence", "long_answer", "is_human",
+    "confirm_logistics", "redirect", "repeat", "silence", "silence_gentle", "long_answer", "is_human",
     "how_did_i_do", "hr_follow_up", "distress", "reschedule_close", "refuse_recording_close",
-    "stop_close", "no_response_close", "technical_close", "closing",
+    "stop_close", "no_response_close", "technical_close", "time_limit_close", "welcome_back",
+    "closing",
 }  # fmt: skip
 
 
@@ -109,6 +110,8 @@ class RoleConfig(Strict):
     rubric: Path
     competency_weights: dict[str, int]
     coverage_threshold_pct: int = Field(ge=1, le=100)
+    # Equal scores are ordered by these groups in turn (average rating of each group).
+    tie_breakers: list[list[str]] = [["C01", "C02"], ["C07"]]
     phases: dict[int, Phase]
     max_follow_ups: dict[int | Literal["default"], int]
     preferred_lean: Literal["impact", "experimental", "balanced"]
@@ -180,6 +183,10 @@ def check_against_rubric(config: RoleConfig, rubric: Rubric, path: Path) -> None
         problems.append(
             f"these scored competencies are not targeted by any phase, so they could never be "
             f"rated: {', '.join(sorted(never_asked))}"
+        )
+    if unknown_ties := {c for group in config.tie_breakers for c in group} - rubric_ids:
+        problems.append(
+            f"tie_breakers names unknown competencies: {', '.join(sorted(unknown_ties))}"
         )
     if problems:
         raise ConfigError(f"{path.name} is invalid:\n" + "\n".join(f"  - {p}" for p in problems))

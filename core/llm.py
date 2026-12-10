@@ -83,7 +83,9 @@ class GeminiLLM:
 
     RATE_LIMIT_WAIT_S = 20
     MAX_TRIES = 4
-    TIMEOUT_MS = 60_000  # one request; without this a stalled call blocks the worker forever
+    # One request. Scoring a whole rubric can take a thinking model over a minute; without a
+    # limit a stalled call would block the worker forever.
+    TIMEOUT_MS = 180_000
 
     def __init__(self, api_keys: str | list[str], *, live: bool = False):
         # Live (during a call): the candidate is waiting, so one quick retry and a short timeout;

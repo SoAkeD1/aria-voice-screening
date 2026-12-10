@@ -58,6 +58,32 @@ class Settings(BaseSettings):
     # model is small (about 20 calls) and is kept for scoring.
     llm_prep_model: str = Field(default="gemini-3.5-flash-lite", alias="LLM_PREP_MODEL")
 
+    # Voice (Phase 4). Speech in and out go through LiveKit Inference with the LiveKit key above.
+    # Model strings are "provider/model", as in the LiveKit Inference docs.
+    agent_name: str = Field(default="aria", alias="AGENT_NAME")
+    stt_model: str = Field(default="deepgram/nova-3", alias="STT_MODEL")
+    stt_language: str = Field(default="en-IN", alias="STT_LANGUAGE")
+    # Used only if the main STT provider fails. Another provider, so one outage is not two.
+    stt_fallback_model: str = Field(
+        default="assemblyai/universal-3-6-pro", alias="STT_FALLBACK_MODEL"
+    )
+    tts_model: str = Field(default="cartesia/sonic-3", alias="TTS_MODEL")
+    tts_voice: str = Field(default="", alias="TTS_VOICE")  # empty = the model's default voice
+    tts_language: str = Field(default="en", alias="TTS_LANGUAGE")
+    # Candidates pause to think: wait at least this long after speech before replying, and up to
+    # max_delay when the turn detector thinks the sentence is unfinished.
+    endpoint_min_delay: float = Field(default=0.6, alias="ENDPOINT_MIN_DELAY")  # yes/no answers
+    endpoint_open_min_delay: float = Field(default=1.2, alias="ENDPOINT_OPEN_MIN_DELAY")  # stories
+    endpoint_max_delay: float = Field(default=4.0, alias="ENDPOINT_MAX_DELAY")
+    # Sarvam, used only by the STT comparison script.
+    # HR login (Phase 7). HR_USERS: email=scrypt-hash pairs, comma separated; make a hash with
+    # `uv run python -m core.hr_auth`. SESSION_SECRET signs login cookies (32+ characters).
+    hr_users: str = Field(default="", alias="HR_USERS")
+    session_secret: str = Field(default="", alias="SESSION_SECRET")
+    # Newly scored candidates are POSTed here as JSON (Slack, Sheets, an ATS). Empty = off.
+    webhook_url: str = Field(default="", alias="WEBHOOK_URL")
+    sarvam_api_key: str = Field(default="", alias="SARVAM_API_KEY")
+
     # Local services.
     api_port: int = Field(default=8000, alias="API_PORT")
     web_origin: str = Field(default="http://localhost:3000", alias="WEB_ORIGIN")

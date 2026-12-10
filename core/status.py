@@ -50,7 +50,9 @@ TRANSITIONS: dict[tuple[S, S], frozenset[Actor]] = {
     (S.SCORED, S.NEEDS_REVIEW): HUMAN,  # reviewer wants a second look
     (S.SCORED, S.READY): HUMAN,  # "request another call"
     (S.NEEDS_REVIEW, S.READY): HUMAN,
-    (S.INCOMPLETE, S.READY): HUMAN,
+    # A call cut short (technical problem, dropped line) may be taken again from the private call
+    # link, so the candidate is not stuck waiting for HR.
+    (S.INCOMPLETE, S.READY): BOTH,
     (S.DECLINED, S.READY): HUMAN,  # e.g. candidate asked HR for another chance
     (S.RESCHEDULED, S.DECLINED): BOTH,
     (S.FAILED, S.READY): HUMAN,

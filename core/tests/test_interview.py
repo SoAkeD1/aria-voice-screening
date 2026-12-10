@@ -225,10 +225,21 @@ def test_time_running_out_still_touches_every_phase(ctl):
 # ------------------------------------------------------------------ other situations
 
 
-def test_silence_twice_ends_the_call(ctl):
+def test_long_silence_moves_on_once_then_ends_the_call(ctl):
     started(ctl)
+    first = ctl.current.target
     m = ctl.on_silence()
-    assert "still there" in m.text
+    assert "still there" in m.text and not m.end
+    m = ctl.on_silence()
+    assert not m.end and "move on" in m.text and ctl.current.target != first
+    ctl.on_silence()
+    m = ctl.on_silence()
+    assert m.end and ctl.outcome == "no_response"
+
+
+def test_silence_before_the_interview_starts_ends_the_call(ctl):
+    ctl.start()
+    ctl.on_silence()
     m = ctl.on_silence()
     assert m.end and ctl.outcome == "no_response"
 

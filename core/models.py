@@ -139,8 +139,14 @@ class Call(Record):
     ended_at: datetime | None = None
     recording_consent_at: datetime | None = None  # spoken yes; recording starts only after this
     recording_file: str | None = None
+    # Milliseconds from call start to the first sample of the recording, so a transcript turn's
+    # started_ms maps to a point in the audio (quote-to-audio).
+    recording_offset_ms: int | None = None
+    room: str | None = None  # LiveKit room; a rejoin within the time limit goes back into it
+    heartbeat_at: datetime | None = None  # the voice worker updates this while the call is live
     end_reason: str | None = (
-        None  # completed | rescheduled | declined_recording | stopped | no_response
+        None  # completed | rescheduled | declined_recording | stopped | no_response |
+        # technical_error | time_limit | abandoned
     )
     current_phase: int = 1
     collected_facts: dict = {}  # logistics facts the candidate stated

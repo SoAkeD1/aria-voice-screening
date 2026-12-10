@@ -1,6 +1,7 @@
 """Aria HTTP API.
 
-Candidate-facing routes only so far. HR routes (with login) arrive in Phase 7.
+Candidate routes (apply, status, join the screening call) live here; HR routes, all behind a
+login, are in api/hr.py under /hr.
 """
 
 from contextlib import asynccontextmanager
@@ -10,6 +11,8 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
+from api.channels import BrowserChannel
+from api.hr import router as hr_router
 from core.applications import (
     ApplicationForm,
     DuplicateApplication,
@@ -18,8 +21,11 @@ from core.applications import (
     create_application,
     sync_roles,
 )
+from core.call_links import check_key, link_key
+from core.calls import active_call
 from core.config import get_settings
 from core.files import LocalFileStore
+from core.models import Application, ApplicationStatus, QuestionPlan
 from core.resume_text import MAX_FILE_BYTES, ResumeFileError
 from core.roles import load_role
 from core.store import NotFound, Store, get_store
@@ -47,7 +53,9 @@ app.add_middleware(
     allow_origins=[settings.web_origin],
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
+    allow_credentials=True,  # the HR session cookie; only our own web origin is allowed
 )
+app.include_router(hr_router)
 
 StoreDep = Annotated[Store, Depends(store_dep)]
 FilesDep = Annotated[LocalFileStore, Depends(files_dep)]
@@ -125,6 +133,56 @@ async def apply(
 def application_status(application_id: str, store: StoreDep) -> dict:
     """The candidate's own status page. Status and a message only: no plan, no scores."""
     try:
-        return candidate_status(store, application_id)
+        body = candidate_status(store, application_id)
+        application = store.get(Application, application_id)
     except (NotFound, ValueError):
         raise HTTPException(404, detail={"message": "Application not found."}) from None
+    callable_now = application.status in CALLABLE or active_call(store, application.id)
+    if callable_now and settings.livekit_api_secret:
+        key = link_key(settings.livekit_api_secret, application.id, application.created_at)
+        body["call_link"] = f"/call/{application.id}?k={key}"
+    return body
+
+
+# Statuses from which the candidate may start (or restart) the screening call.
+CALLABLE = {ApplicationStatus.READY, ApplicationStatus.RESCHEDULED, ApplicationStatus.INCOMPLETE}
+
+
+@app.post("/applications/{application_id}/call")
+def start_call(application_id: str, store: StoreDep, k: str = "") -> dict:
+    """Join the screening call from the private link (`k`). Returns a short-lived LiveKit token.
+    If a call is already in progress (refresh, dropped connection), the candidate goes back into
+    the same room and Aria carries on from where she was: one active call per application."""
+    try:
+        application = store.get(Application, application_id)
+    except (NotFound, ValueError):
+        raise HTTPException(404, detail={"message": "Application not found."}) from None
+    try:
+        check = check_key(settings.livekit_api_secret, application.id, k)
+    except ValueError:
+        raise HTTPException(
+            503, detail={"message": "Calls are not configured on this server."}
+        ) from None
+    if check == "expired":
+        raise HTTPException(
+            410, detail={"message": "This call link has expired. The hiring team will contact you."}
+        )
+    if check != "ok":
+        raise HTTPException(403, detail={"message": "This call link is not valid."})
+    try:
+        channel = BrowserChannel(settings)
+    except RuntimeError:
+        raise HTTPException(
+            503, detail={"message": "Calls are not configured on this server."}
+        ) from None
+
+    live = active_call(store, application.id)
+    if live and live.room:
+        return channel.join(application.id, room=live.room) | {"rejoin": True}
+    if application.status not in CALLABLE:
+        raise HTTPException(
+            409, detail={"message": "This screening call is not available right now."}
+        )
+    if not store.list(QuestionPlan, application_id=application.id):
+        raise HTTPException(409, detail={"message": "Your interview is still being prepared."})
+    return channel.join(application.id) | {"rejoin": False}

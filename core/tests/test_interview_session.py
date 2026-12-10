@@ -191,3 +191,72 @@ def test_fallback_reader_does_not_hear_no_in_no_problem():
     assert f(reply, "yes_no").agrees is True
     assert f("Sure, no worries.", "yes_no").agrees is True
     assert f("No, not now.", "yes_no").agrees is False
+
+
+# --------------------------------------------------------------------------- Phase 5
+
+
+def test_rescheduled_candidate_can_start_again_from_the_link(setup):
+    store, app = setup
+    app.status = ApplicationStatus.RESCHEDULED
+    store.update(app)
+    s = InterviewSession.for_application(store, app.id, scripted(), "fake", "browser", room="r1")
+    s.start()
+    assert store.get(Application, app.id).status == ApplicationStatus.IN_CALL
+    assert s.call.room == "r1" and s.call.heartbeat_at is not None
+
+
+def test_welcome_back_repeats_the_open_question_without_moving_on(setup):
+    store, app = setup
+    s = InterviewSession.for_application(store, app.id, scripted(), "fake", "browser")
+    s.start()
+    s.reply("yes")
+    s.reply("yes")
+    phase, question = s.ctl.phase, s.ctl.current.text
+    m = s.welcome_back()
+    assert m.text.startswith("Welcome back") and question in m.text
+    assert s.ctl.phase == phase and s.ctl.current.text == question
+    turns = sorted(store.list(TranscriptTurn, call_id=s.call.id), key=lambda t: t.index)
+    assert turns[-1].text == m.text and turns[-1].speaker == "agent"
+
+
+def test_time_limit_closes_politely_as_incomplete(setup):
+    store, app = setup
+    s = InterviewSession.for_application(store, app.id, scripted(), "fake", "browser")
+    s.start()
+    m = s.time_limit()
+    assert m.end and m.outcome == "time_limit"
+    assert store.get(Application, app.id).status == ApplicationStatus.INCOMPLETE
+    assert s.time_limit() is None  # already over: nothing more to say
+
+
+def test_recording_details_are_saved_on_the_call(setup):
+    store, app = setup
+    s = InterviewSession.for_application(store, app.id, scripted(), "fake", "browser")
+    s.start()
+    s.heartbeat()
+    s.recording_saved("recordings/x.wav", 41000)
+    call = store.get(Call, s.call.id)
+    assert call.recording_file == "recordings/x.wav" and call.recording_offset_ms == 41000
+
+
+def test_voice_turns_keep_real_speech_times(setup):
+    store, app = setup
+    s = InterviewSession.for_application(store, app.id, scripted(), "fake", "browser")
+    s.start()
+    s.reply("yes", span_ms=(4200, 4900))
+    turn = next(t for t in store.list(TranscriptTurn, call_id=s.call.id) if t.text == "yes")
+    assert (turn.started_ms, turn.ended_ms) == (4200, 4900)
+    s.reply("yes")  # consent: saved on the call at once
+    assert store.get(Call, s.call.id).recording_consent_at is not None
+
+
+def test_spoken_times_replace_estimates(setup):
+    store, app = setup
+    s = InterviewSession.for_application(store, app.id, scripted(), "fake", "browser")
+    s.start()
+    s.set_turn_times(0, 300, 9100)
+    first = store.list(TranscriptTurn, call_id=s.call.id, index=0)[0]
+    assert (first.started_ms, first.ended_ms) == (300, 9100)
+    s.set_turn_times(0, 500, 100)  # nonsense is ignored
+    assert store.list(TranscriptTurn, call_id=s.call.id, index=0)[0].started_ms == 300
