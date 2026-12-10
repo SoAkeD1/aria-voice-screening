@@ -166,3 +166,8 @@ the Data Fiduciary and grievance officer are.
 
 More detail: [docs/architecture.md](docs/architecture.md) ·
 [rubric](docs/rubric_ai_engineer.md) · [evaluation](docs/evaluation_report.md)
+
+## License
+
+[MIT](LICENSE). Free to use, change and share, with no warranty. Screening real people
+also brings legal duties (see the DPDP points above) that the license does not cover.
