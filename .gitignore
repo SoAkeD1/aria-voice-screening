@@ -33,3 +33,12 @@ Thumbs.db
 /.claude/skills/
 /skills-lock.json
 /aria.tar.gz
+
+# Kept local, never published: working notes, the assignment's own material, and results that
+# quote it.
+/LEARN.md
+/STATUS.md
+/docs/source/
+/evals/resumes/sample/
+/docs/phase6_scoring.md
+/evals/results/phase6_scoring.json

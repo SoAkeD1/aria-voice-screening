@@ -2,7 +2,7 @@
 
     uv run python -m evals.score_samples        # 8 Gemini calls on the scoring model (free tier)
 
-The sample call is read from docs/source/problem_statement.docx. The buzzword call asks the same
+The sample call is read from docs/source/problem_statement.docx (not published with the code). The buzzword call asks the same
 questions; the candidate answers with tool names and no explanation of how or why.
 Writes evals/results/phase6_scoring.json and docs/phase6_scoring.md.
 """
@@ -125,6 +125,11 @@ def report(rows: list[dict], model: str) -> str:
 
 
 def main() -> None:
+    if not DOCX.exists():
+        raise SystemExit(
+            f"{DOCX.relative_to(ROOT)} is not in this copy (the assignment's own material is not "
+            "published). Put the problem statement there to run this check."
+        )
     s = get_settings()
     llm, model = get_llm(), s.llm_scoring_model  # background: long timeout, more retries
     sample = sample_turns()
