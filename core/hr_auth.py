@@ -7,7 +7,8 @@
 
 Make a hash:  uv run python -m core.hr_auth            (asks for the password, prints the hash)
 Add a login:  uv run python -m core.hr_auth --add you@example.com
-              (asks for the password and writes HR_USERS, and SESSION_SECRET if missing, to .env)
+              (asks for the password and writes HR_USERS, and SESSION_SECRET if missing, to .env;
+              add .env.server after the email to write the server's settings instead)
 """
 
 import base64
@@ -122,10 +123,12 @@ if __name__ == "__main__":
     import sys
     from pathlib import Path
 
-    if len(sys.argv) == 3 and sys.argv[1] == "--add" and "@" in sys.argv[2]:
-        env = Path(__file__).resolve().parents[1] / ".env"
+    # --add <email> [settings file]: the file defaults to .env; give .env.server for the server.
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "--add" and "@" in sys.argv[2]:
+        root = Path(__file__).resolve().parents[1]
+        env = root / (sys.argv[3] if len(sys.argv) == 4 else ".env")
         if not env.exists():
-            raise SystemExit("No .env yet: copy .env.example to .env first.")
+            raise SystemExit(f"No {env.name} yet: copy .env.example to {env.name} first.")
         hashed = hash_password(_ask_password())
         env.write_text(add_user_to_env(env.read_text(encoding="utf-8"), sys.argv[2], hashed),
                        encoding="utf-8")  # fmt: skip

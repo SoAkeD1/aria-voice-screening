@@ -13,7 +13,11 @@ shortlist for the hiring team.
 | | |
 |---|---|
 | **Demo video** (11 min: explainer, then an unedited live screening call) | [Watch on Google Drive](https://drive.google.com/file/d/12FutpFWNwcDJjvt3OXyu-xJH2xzgK4Ju/view?usp=sharing) |
-| **Live app** | Being deployed: the link will be added here. Until then, run it locally (below). |
+| **Live app** | **[Open Aria](https://subsequently-tracking-settle-budgets.trycloudflare.com)**: apply as a candidate and take the voice interview in your browser (allow the microphone). |
+
+The live app runs on the builder's own computer and reaches the internet through a free
+Cloudflare tunnel (`scripts/start_public.cmd`), so it is online while that computer is on. If
+the link doesn't open, the demo video above shows the same app end to end.
 
 ![The HR view: a ranked shortlist, with candidates Aria was unsure about set apart for a person to check](docs/screenshots/hr_ranked_list.jpg)
 
