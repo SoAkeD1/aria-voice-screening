@@ -8,6 +8,13 @@ shortlist for the hiring team.
 
 > **Aria never rejects anyone.** She sorts and explains; a person makes every decision.
 
+## Demo and live link
+
+| | |
+|---|---|
+| **Demo video** (11 min: explainer, then an unedited live screening call) | [Watch on Google Drive](https://drive.google.com/file/d/12FutpFWNwcDJjvt3OXyu-xJH2xzgK4Ju/view?usp=sharing) |
+| **Live app** | Being deployed: the link will be added here. Until then, run it locally (below). |
+
 ![The HR view: a ranked shortlist, with candidates Aria was unsure about set apart for a person to check](docs/screenshots/hr_ranked_list.jpg)
 
 ## Why it exists
