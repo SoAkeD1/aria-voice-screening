@@ -11,6 +11,17 @@ export default function Home() {
           the web app runs and can reach the API.
         </p>
       </div>
+      <div className="flex flex-wrap gap-3">
+        <a className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700" href="/apply">
+          Apply as a candidate
+        </a>
+        <a
+          className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-zinc-100"
+          href="/hr/login"
+        >
+          HR login: ranked shortlist
+        </a>
+      </div>
       <ApiStatus />
     </main>
   );

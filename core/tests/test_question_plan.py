@@ -163,3 +163,17 @@ def test_llm_error_classes():
     )
     assert classify_error(RuntimeError("503 UNAVAILABLE high demand")) == "transient"
     assert classify_error(RuntimeError("400 API key not valid")) == "fatal"
+
+
+def test_city_typed_in_capitals_is_said_as_a_word():
+    from core.question_plan import spoken_case
+
+    assert spoken_case("BHUBANESWAR") == "Bhubaneswar"
+    assert spoken_case("NEW DELHI") == "New Delhi"
+    assert spoken_case("pune") == "Pune"
+    assert spoken_case("Navi Mumbai") == "Navi Mumbai"  # the candidate's own mixed case is kept
+    llm = dishonest(fresher_facts(), GOOD_Q)
+    plan = build_plan(
+        extract_facts(FRESHER, llm, "fake"), FRESHER.text, ROLE, "BHUBANESWAR", llm, "fake"
+    )
+    assert "You're based in Bhubaneswar, correct?" in [q.text for q in plan.logistics]

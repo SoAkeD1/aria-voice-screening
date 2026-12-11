@@ -21,6 +21,7 @@ from core.models import (
     TranscriptTurn,
     now,
 )
+from core.question_plan import spoken_case
 from core.roles import RoleConfig, load_role
 from core.status import transition
 from core.store.base import Store
@@ -45,10 +46,7 @@ def spoken_first_name(full_name: str) -> str:
     """The first name as Aria should say it. Speech engines spell out words in capitals
     ("ANANYA" is read S-H-R-I-M-O-N), so a name typed all in capitals or all in small letters
     becomes "Ananya". Mixed case the candidate chose ("DeSouza", "McKay") is kept."""
-    first = full_name.split()[0] if full_name.split() else ""
-    if first.isupper() or first.islower():
-        return first.title()
-    return first
+    return spoken_case(full_name.split()[0]) if full_name.split() else ""
 
 
 class InterviewSession:

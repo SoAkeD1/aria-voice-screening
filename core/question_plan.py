@@ -21,6 +21,16 @@ from core.roles import RoleConfig
 PROMPT_VERSION = "plan-v2"  # v2: main question under 22 words, 25-word cap
 MAX_WORDS = 25  # spoken questions must be easy to hold in mind
 
+
+def spoken_case(text: str) -> str:
+    """Text the candidate typed, in the case Aria should say it. Speech engines spell out words
+    in capitals ("BHUBANESWAR" is read letter by letter), so text typed all in capitals or all
+    in small letters becomes "Bhubaneswar". Mixed case the candidate chose is kept."""
+    if text.isupper() or text.islower():
+        return text.title()
+    return text
+
+
 SYSTEM = """You write interview questions for Aria, a voice assistant running a first-round
 phone screen. You get one project, quoted from the candidate's resume.
 
@@ -346,7 +356,9 @@ def logistics_questions(
         )
     q.append(
         PlannedQuestion(
-            target="H02", source="template", text=f"You're based in {location.strip()}, correct?"
+            target="H02",
+            source="template",
+            text=f"You're based in {spoken_case(location.strip())}, correct?",
         )
     )
     if r.work_mode != "remote":
