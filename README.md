@@ -10,14 +10,18 @@ shortlist for the hiring team.
 
 ## Demo and live link
 
+> [!IMPORTANT]
+> **The live link works only while my PC is on and running Aria.** It is hosted from my own
+> computer through a free tunnel, not a cloud server. If it doesn't open, my PC is off: please
+> watch the demo video below (it shows the same app end to end), or contact me and I'll start it.
+
 | | |
 |---|---|
 | **Demo video** (11 min: explainer, then an unedited live screening call) | [Watch on Google Drive](https://drive.google.com/file/d/12FutpFWNwcDJjvt3OXyu-xJH2xzgK4Ju/view?usp=sharing) |
 | **Live app** | **[Open Aria](https://subsequently-tracking-settle-budgets.trycloudflare.com)**: apply as a candidate and take the voice interview in your browser (allow the microphone). |
 
-The live app runs on the builder's own computer and reaches the internet through a free
-Cloudflare tunnel (`scripts/start_public.cmd`), so it is online while that computer is on. If
-the link doesn't open, the demo video above shows the same app end to end.
+How it's hosted: `scripts/start_public.cmd` starts Aria on my PC and opens a free Cloudflare
+tunnel to it. The address changes if the tunnel restarts; this README always has the current one.
 
 ![The HR view: a ranked shortlist, with candidates Aria was unsure about set apart for a person to check](docs/screenshots/hr_ranked_list.jpg)
 
